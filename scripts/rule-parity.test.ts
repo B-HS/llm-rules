@@ -9,7 +9,16 @@ const DOMAIN_DOCS = ['common', 'comments', 'security', 'frontend', 'fsd', 'query
 const CORE_FILE = 'core.md'
 const CLAUDE_CORE_MAX_LINES = 200
 const AGENTS_CORE_MAX_BYTES = 16 * 1024
-const ALLOWED_TOKENS = ['{{RULES_DIR}}', '{{LLM_RULES_DIR}}', '{{MODEL_SOL}}', '{{MODEL_LUNA}}', '{{HOOKS_DIR}}']
+const ALLOWED_TOKENS = [
+    '{{RULES_DIR}}',
+    '{{LLM_RULES_DIR}}',
+    '{{MODEL_SOL}}',
+    '{{MODEL_LUNA}}',
+    '{{HOOKS_DIR}}',
+    '{{SKILLS_DIR}}',
+    '{{MODEL_OPENCODE}}',
+    '{{MODEL_AGY}}',
+]
 const STALE_REFERENCE_PATTERN = /ai-process\.md|docs\/convention\/|agents-core\.md|workflow 사용 여부|workflow 선택/
 const VERSIONED_MODEL_PATTERN = /gpt-\d|claude-(fable|opus|sonnet|haiku)-\d|\b(xhigh)\b/
 const TOKEN_PATTERN = /\{\{[A-Z_]+\}\}/g

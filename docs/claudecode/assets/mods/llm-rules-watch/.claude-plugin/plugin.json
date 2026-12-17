@@ -1,0 +1,6 @@
+{
+    "name": "llm-rules-watch",
+    "version": "1.0.0",
+    "description": "Shows llm-rules-delegate opencode and agy runs and background tasks in a live pane",
+    "types": "./types/index.d.ts"
+}
