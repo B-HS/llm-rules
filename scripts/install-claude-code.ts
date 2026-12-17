@@ -1,8 +1,8 @@
 #!/usr/bin/env bun
 
 import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
-import { mkdir, rm } from 'node:fs/promises'
+import { join, resolve, sep } from 'node:path'
+import { cp, mkdir, readdir, rm } from 'node:fs/promises'
 import {
     backupFile,
     copyRenderedFiles,
@@ -22,7 +22,11 @@ import {
     type InstallOptions,
 } from './lib/install-kit'
 
-const ALL_ITEMS = ['rules', 'settings', 'hooks', 'commands', 'agents', 'output-style'] as const
+const ALL_ITEMS = ['rules', 'settings', 'hooks', 'commands', 'agents', 'output-style', 'skills', 'mods'] as const
+const DIRECTORY_ITEMS = ['skills', 'mods'] as const
+const DEFAULT_DELEGATE_MODELS = { opencode: 'ollama-cloud/deepseek-v4.1-flash:1214', agy: 'gemini-4-neon-high' }
+const RENDERED_ASSET_PATTERN = /\.(md|ts|tsx|json)$/
+const ENGINE_TYPES_PATH = `${sep}.claude-plugin${sep}types`
 const PERMISSION_KINDS = ['allow', 'ask', 'deny'] as const
 const OUTPUT_STYLE_NAME = 'llm-rules'
 const HOOK_PATH_MARKER = '/hooks/llm-rules/'
@@ -49,6 +53,7 @@ if (args.has('--help') || args.has('-h')) {
             '',
             '위치: --global | --project | --target <dir>',
             `항목: --all | ${ALL_ITEMS.map((item) => `--${item}`).join(' | ')}`,
+            `위임 모델: --opencode-model <slug> (기본 ${DEFAULT_DELEGATE_MODELS.opencode}) --agy-model <slug> (기본 ${DEFAULT_DELEGATE_MODELS.agy})`,
             '옵션: --dry-run --yes/-y --no-backup --help/-h',
         ].join('\n'),
     )
@@ -77,7 +82,13 @@ if (items.length === 0) die('선택된 설치 항목이 없습니다.')
 
 const rulesDir = join(location.claudeDir, 'rules', 'llm-rules')
 const hooksDir = join(location.claudeDir, 'hooks', 'llm-rules')
-const tokens = { RULES_DIR: location.isGlobal ? '~/.claude/rules/llm-rules' : '.claude/rules/llm-rules' }
+const skillsDir = join(location.claudeDir, 'skills')
+const tokens = {
+    RULES_DIR: location.isGlobal ? '~/.claude/rules/llm-rules' : '.claude/rules/llm-rules',
+    SKILLS_DIR: location.isGlobal ? '~/.claude/skills' : '.claude/skills',
+    MODEL_OPENCODE: args.get('--opencode-model') ?? DEFAULT_DELEGATE_MODELS.opencode,
+    MODEL_AGY: args.get('--agy-model') ?? DEFAULT_DELEGATE_MODELS.agy,
+}
 const hookCommandBase = location.isGlobal ? '$HOME/.claude/hooks/llm-rules' : TEMPLATE_HOOK_BASE
 
 const toStringArray = (value: unknown) => (Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [])
@@ -142,6 +153,31 @@ const installCommands = async () => {
     for (const file of ROOT_COMMAND_FILES) {
         await Bun.write(join(location.claudeDir, 'commands', file), replaceTokens(await Bun.file(join(sourceDir, file)).text(), tokens))
     }
+}
+
+const listFilesRecursively = async (directory: string): Promise<string[]> => {
+    const entries = await readdir(directory, { withFileTypes: true })
+    const nested = await Promise.all(
+        entries.map((entry) => (entry.isDirectory() ? listFilesRecursively(join(directory, entry.name)) : [join(directory, entry.name)])),
+    )
+    return nested.flat()
+}
+
+const installDirectories = async (item: (typeof DIRECTORY_ITEMS)[number]) => {
+    const sourceDir = join(ASSETS_DIR, item)
+    const names = (await readdir(sourceDir, { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name)
+    if (options.isDryRun) {
+        log(`${item}: ${names.join(', ')} 설치 예정 → ${skillsDir}`)
+        return
+    }
+    for (const name of names) {
+        const destination = join(skillsDir, name)
+        await rm(destination, { recursive: true, force: true })
+        await cp(join(sourceDir, name), destination, { recursive: true, filter: (source) => !source.includes(ENGINE_TYPES_PATH) })
+        const renderedFiles = (await listFilesRecursively(destination)).filter((file) => RENDERED_ASSET_PATTERN.test(file))
+        for (const file of renderedFiles) await Bun.write(file, replaceTokens(await Bun.file(file).text(), tokens))
+    }
+    log(`${item}: ${names.join(', ')} → ${skillsDir}`)
 }
 
 const isManagedHookHandler = (handler: unknown) => {
@@ -223,6 +259,8 @@ log(`위치: ${location.isGlobal ? 'global' : 'project'} (${location.claudeDir})
 log(`항목: ${items.join(', ')}`)
 if (options.isDryRun) log('dry-run: 파일을 수정하지 않습니다.')
 if (items.includes('settings') && !items.includes('hooks')) warn('settings 만 선택했습니다. hooks 항목이 없으면 hook 이 동작하지 않습니다.')
+if (items.includes('skills') && process.platform !== 'darwin') warn('llm-rules-delegate 는 macOS 의 sandbox-exec 가 있어야 실행됩니다.')
+if (items.includes('skills') && !items.includes('rules')) warn('skills 만 선택했습니다. rules 항목이 없으면 위임 실행이 규칙 폴더를 찾지 못합니다.')
 
 if (items.includes('rules')) await installRules()
 if (items.includes('hooks')) await installHooks()
@@ -246,6 +284,7 @@ if (items.includes('output-style')) {
         options,
     })
 }
+for (const item of DIRECTORY_ITEMS) if (items.includes(item)) await installDirectories(item)
 if (items.includes('settings')) await installSettings()
 
 log(options.isDryRun ? 'dry-run 완료' : 'Claude Code 설치 완료. 새 세션에서 /context all 과 /hooks 로 확인하세요.')

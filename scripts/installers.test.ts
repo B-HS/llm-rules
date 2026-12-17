@@ -291,6 +291,32 @@ describe('Claude Code 설치기', () => {
             expect(UNRESOLVED_TOKEN_PATTERN.test(`${core}${auditCommand}`)).toBe(false)
         })
     })
+
+    test('위임 스킬과 실행 현황 mod 를 skills 폴더에 설치하고 모델 슬러그를 채운다', async () => {
+        await withTempRoot(async (root) => {
+            const target = await createTarget(root, 'claude-delegate')
+            const claudeDir = join(target, '.claude')
+            const userSkillDir = join(claudeDir, 'skills', 'my-skill')
+            await mkdir(userSkillDir, { recursive: true })
+            await writeFile(join(userSkillDir, 'SKILL.md'), 'user skill')
+
+            await runInstaller(CLAUDE_INSTALLER, ['--target', target, '--skills', '--mods', '--opencode-model', 'provider/custom-model'])
+            const skillDir = join(claudeDir, 'skills', 'llm-rules-delegate')
+            expect(await listFiles(join(skillDir, 'scripts'))).toEqual(['agy.ts', 'opencode.ts', 'read-guard.ts', 'rules.ts'])
+            const skill = await readFileText(join(skillDir, 'SKILL.md'))
+            const opencode = await readFileText(join(skillDir, 'scripts', 'opencode.ts'))
+            const agy = await readFileText(join(skillDir, 'scripts', 'agy.ts'))
+            expect(skill).toContain('bun .claude/skills/llm-rules-delegate/scripts/opencode.ts')
+            expect(skill).toContain('provider/custom-model')
+            expect(opencode).toContain("const DEFAULT_MODEL = 'provider/custom-model'")
+            expect(UNRESOLVED_TOKEN_PATTERN.test(`${skill}${opencode}${agy}`)).toBe(false)
+
+            const modDir = join(claudeDir, 'skills', 'llm-rules-watch')
+            expect(readJsonRecord(await readFileText(join(modDir, '.claude-plugin', 'plugin.json'))).name).toBe('llm-rules-watch')
+            expect(await Bun.file(join(modDir, 'hooks', 'register.tsx')).exists()).toBe(true)
+            expect(await readFileText(join(userSkillDir, 'SKILL.md'))).toBe('user skill')
+        })
+    })
 })
 
 describe('OpenCode 설치기', () => {

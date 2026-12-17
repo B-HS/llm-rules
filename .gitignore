@@ -5,3 +5,4 @@ dist
 .vite
 bun.lockb
 legacy/
+docs/claudecode/assets/mods/*/.claude-plugin/types/
