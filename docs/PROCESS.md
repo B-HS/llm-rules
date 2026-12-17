@@ -5,6 +5,20 @@
 
 ---
 
+## 작업: Claude Code 에디션에 opencode · agy 위임 스킬과 실행 현황 mod 추가 (완료)
+
+사용자 요청 — Claude Code 에디션을 설치하면 opencode · agy 위임 스킬과 실행 현황 mod 가 함께 설치되게 한다. 위임 실행은 llm-rules 규칙을 모델에게 보내는 메시지에 명시적으로 넣는다. 특정 작업 환경에 묶인 경로 · 이름 · 출처 표기는 넣지 않는다.
+
+- [x] 1. 위임 스크립트 작성 — `docs/claudecode/assets/skills/llm-rules-delegate/scripts/` 의 `opencode.ts` · `agy.ts` · `read-guard.ts` · `rules.ts`. 주석 없이 arrow function 과 저장소 Prettier 설정으로 정리
+- [x] 2. 위임 스킬 문서 작성 — `SKILL.md` 에 사용 조건, 절차, 규칙 주입, 인자, 막는 것, 출력, 종료 코드, 정리
+- [x] 3. 실행 현황 mod 작성 — `docs/claudecode/assets/mods/llm-rules-watch/`. 위임 실행과 백그라운드 작업 창, `checks_failed` 를 실패로 표시, 테스트 1개
+- [x] 4. 설치기 확장 — `skills` · `mods` 항목, `--opencode-model` · `--agy-model`, `SKILLS_DIR` · 모델 토큰, 설치 테스트. `bunfig.toml` 로 `bun test` 범위를 `scripts/` 로 한정
+- [x] 5. 문서 갱신 — `docs/claudecode/index.md` 구성 표 · 위임 절 · 확인 절차, README 에디션 표와 모델 슬러그 안내
+- [x] 6. 검증 — `bun test` 26개, typecheck, mod validate · test · tsc, 위임 스크립트 strict 타입 검사, opencode · agy `--check-config` 전부 통과, 환경에 묶인 문자열 없음
+- [x] 7. 결과 기록 — 결정은 `docs/acknowledge/2026-12-17-delegate-skill.md`, 검증과 테스트 부채는 `docs/quality-assurance/2026-12-17-delegate-skill.md`. 브랜치 `feature/claudecode-delegate-skill` 에 기능 커밋과 기록 커밋을 나눠 push 하고 PR 을 올림
+
+---
+
 ## 작업: 4개 에디션 글로벌 설치 적용 (완료)
 
 사용자 요청 — 이 머신에 Claude Code · Codex · OpenCode · Pi 에디션을 글로벌로 설치한다.
