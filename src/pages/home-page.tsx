@@ -2,6 +2,7 @@ import type { FC } from 'react'
 import { Link } from 'react-router-dom'
 import { Head } from 'vite-react-ssg'
 import { ArrowRight, CheckCircle, TerminalWindow } from '@phosphor-icons/react/dist/ssr'
+import { CopyButton } from '@/components/copy-button'
 import { Button } from '@/components/ui/button'
 
 const INSTALL_SCRIPT_URL = 'https://raw.githubusercontent.com/B-HS/llm-rules/main/install-files/install.sh'
@@ -12,7 +13,7 @@ const EDITIONS = [
         name: 'Claude Code',
         route: '/claude-code',
         command: buildInstallCommand('claude-code'),
-        summary: '200줄 이하 코어와 경로 범위 규칙, output style, 커맨드, 서브에이전트, hook, settings 를 설치합니다.',
+        summary: '200줄 이하 코어와 경로 범위 규칙, output style, 커맨드, 서브에이전트, hook, settings, opencode · agy 에이전트를 설치합니다.',
     },
     {
         name: 'Codex',
@@ -43,14 +44,31 @@ const DELIVERY_LAYERS = [
     { label: '강제 계층', values: ['Hooks · Permissions', 'Hooks · Execpolicy', 'Permissions · Plugin', 'Extension'] },
 ]
 
+const WORKFLOW_EXAMPLE = `await parallel([
+  () => agent('read: /repo/src\\n\\n에러 처리 호출부를 찾는다', {
+    label: 'opencode: 호출부 검색',
+    agentType: 'llm-rules-agents:opencode',
+  }),
+  () => agent('read: /repo/docs\\n\\n운영 문서 초안을 쓴다', {
+    label: 'agy: 문서 초안',
+    agentType: 'llm-rules-agents:agy',
+  }),
+])`
+
+const WORKFLOW_NOTES = [
+    { title: '한 화면에서 확인', body: 'opencode 와 agy 실행이 Claude 에이전트와 같은 workflow 창에 한 행씩 보입니다. 별도 현황 창은 없습니다.' },
+    { title: '보내기 전에 권한 확인', body: '보낼 경로와 작업이 도구 입력에 그대로 보이고, Claude Code 의 권한 검사를 거친 뒤에만 실행합니다.' },
+    {
+        title: '읽기 전용 격리',
+        body: '외부 모델은 지정한 경로만 읽고 결과 폴더에만 씁니다. 네트워크와 비밀 파일은 macOS 샌드박스와 CLI 권한이 막습니다.',
+    },
+]
+
 export const HomePage: FC = () => (
     <div className='mx-auto w-full max-w-6xl px-5 py-12 sm:px-8 sm:py-16 lg:py-20'>
         <Head>
             <title>LLM Rules · 프로바이더별로 최적화한 코딩 에이전트 룰</title>
-            <meta
-                name='description'
-                content='같은 결과물을 내는 코딩 컨벤션을 Claude Code, Codex, OpenCode, Pi 각각의 권장사항에 맞춰 제공합니다.'
-            />
+            <meta name='description' content='같은 결과물을 내는 코딩 컨벤션을 Claude Code, Codex, OpenCode, Pi 각각의 권장사항에 맞춰 제공합니다.' />
         </Head>
 
         <section className='max-w-4xl'>
@@ -83,9 +101,14 @@ export const HomePage: FC = () => (
                     <article key={edition.route} className='flex min-w-0 flex-col rounded-2xl border border-border bg-card p-5 shadow-sm sm:p-6'>
                         <h3 className='text-xl font-semibold'>{edition.name}</h3>
                         <p className='mt-3 text-sm leading-6 text-muted-foreground'>{edition.summary}</p>
-                        <pre className='mt-5 overflow-x-auto rounded-xl border border-border bg-muted/50 p-4 text-xs leading-6'>
-                            <code className='break-all whitespace-pre-wrap'>{edition.command}</code>
-                        </pre>
+                        <div className='mt-5 rounded-xl border border-border bg-muted/50'>
+                            <div className='flex justify-end px-2 pt-2'>
+                                <CopyButton text={edition.command} label={`${edition.name} 설치 명령`} />
+                            </div>
+                            <pre className='overflow-x-auto px-4 pt-1 pb-4 text-xs leading-6'>
+                                <code className='break-all whitespace-pre-wrap'>{edition.command}</code>
+                            </pre>
+                        </div>
                         <Link to={edition.route} className='mt-auto inline-flex items-center gap-1.5 pt-5 text-sm font-medium hover:underline'>
                             구성과 근거 보기 <ArrowRight />
                         </Link>
@@ -93,8 +116,45 @@ export const HomePage: FC = () => (
                 ))}
             </div>
             <p className='mt-4 text-sm text-muted-foreground'>
-                원격 설치에는 Bun 이 필요합니다. 저장소를 클론했다면 bun run install-&lt;에디션&gt; 을 씁니다.
+                원격 설치에는 Bun 이 필요합니다. 저장소를 클론했다면 bun run install-&lt;에디션&gt; 을 씁니다. Claude Code 에디션은 홈 폴더의 프로필을
+                찾아 어디에 설치할지 묻습니다.
             </p>
+        </section>
+
+        <section className='mt-16' aria-labelledby='workflow-agents'>
+            <div className='max-w-2xl'>
+                <p className='font-mono text-xs font-medium tracking-wider text-muted-foreground uppercase'>Claude Code workflow</p>
+                <h2 id='workflow-agents' className='mt-2 text-2xl font-semibold tracking-tight sm:text-3xl'>
+                    opencode 와 agy 를 workflow 안에서 씁니다.
+                </h2>
+                <p className='mt-3 text-sm leading-6 text-muted-foreground'>
+                    Claude Code 에디션은 두 CLI 를 서브에이전트로 등록합니다. 읽기 전용 검색과 초안을 맡기고 결과를 Claude 가 이어받습니다.
+                </p>
+            </div>
+            <div className='mt-8 grid gap-4 lg:grid-cols-2'>
+                <div className='min-w-0 rounded-2xl border border-border bg-muted/50'>
+                    <div className='flex items-center justify-between border-b border-border px-4 py-2'>
+                        <span className='font-mono text-xs text-muted-foreground'>workflow.js</span>
+                        <CopyButton text={WORKFLOW_EXAMPLE} label='workflow 예시' />
+                    </div>
+                    <pre className='overflow-x-auto p-4 text-xs leading-6'>
+                        <code>{WORKFLOW_EXAMPLE}</code>
+                    </pre>
+                </div>
+                <dl className='grid content-start gap-4'>
+                    {WORKFLOW_NOTES.map((note) => (
+                        <div key={note.title} className='rounded-2xl border border-border bg-card p-5'>
+                            <dt className='flex items-center gap-2 text-sm font-medium'>
+                                <CheckCircle className='text-muted-foreground' /> {note.title}
+                            </dt>
+                            <dd className='mt-2 text-sm leading-6 text-muted-foreground'>{note.body}</dd>
+                        </div>
+                    ))}
+                </dl>
+            </div>
+            <Link to='/claude-code/delegate' className='mt-5 inline-flex items-center gap-1.5 text-sm font-medium hover:underline'>
+                사용법과 테스트 프롬프트 보기 <ArrowRight />
+            </Link>
         </section>
 
         <section className='mt-16 rounded-2xl border border-border bg-muted/30 p-5 sm:p-8' aria-labelledby='delivery-layers'>

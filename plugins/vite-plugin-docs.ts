@@ -58,8 +58,8 @@ const DOC_SOURCES: DocSource[] = EDITIONS.flatMap(({ section, sectionLabel, fold
         repositoryDirectory: `docs/${folder}`,
         routePrefix: `/${section}`,
         orderOffset: 0,
-        order: ['index'],
-        labels: { index: '개요' },
+        order: ['index', 'delegate'],
+        labels: { index: '개요', delegate: 'opencode · agy 위임' },
         tokens,
     },
     {
@@ -100,6 +100,19 @@ const collectHeadings = (acc: DocHeading[]) => () => (tree: VisitTree) => {
         const id = isRecord(node.properties) ? node.properties.id : undefined
         if (typeof id !== 'string') return
         acc.push({ id, text: toText(node).trim(), depth })
+    })
+}
+
+const addCopyButtons = () => (tree: VisitTree) => {
+    visit(tree, 'element', (node: unknown) => {
+        if (!isRecord(node) || !isRecord(node.properties) || !Array.isArray(node.children)) return
+        if (!('data-rehype-pretty-code-figure' in node.properties)) return
+        node.children.push({
+            type: 'element',
+            tagName: 'button',
+            properties: { type: 'button', 'data-copy-code': '', 'aria-label': '코드 복사', 'aria-live': 'polite' },
+            children: [{ type: 'text', value: '복사' }],
+        })
     })
 }
 
@@ -146,6 +159,7 @@ const buildDoc = async (file: string, base: string, source: DocSource): Promise<
         .use(rewriteLinks(base, source))
         .use(rehypeAutolinkHeadings, { behavior: 'wrap' })
         .use(rehypePrettyCode, { theme: { light: 'github-light', dark: 'github-dark' }, keepBackground: false })
+        .use(addCopyButtons)
         .use(rehypeStringify, { allowDangerousHtml: true })
         .process(content)
 

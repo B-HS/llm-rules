@@ -128,7 +128,6 @@
         -ms-overflow-style: none;
         scrollbar-width: none;
     }
-
 }
 
 .prose :is(h1, h2, h3, h4, h5, h6) a {
@@ -193,7 +192,31 @@
     background-color: color-mix(in oklab, var(--primary) 6%, transparent);
 }
 .prose [data-rehype-pretty-code-figure] {
+    position: relative;
     margin-block: 1.25rem;
+}
+.prose pre[data-language='text'] {
+    padding-right: 4.5rem;
+}
+.prose pre[data-language='text'] code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.prose [data-copy-code] {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border);
+    background-color: var(--background);
+    padding: 0.125rem 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--muted-foreground);
+    cursor: pointer;
+}
+.prose [data-copy-code]:is(:hover, :focus-visible) {
+    color: var(--foreground);
 }
 
 [data-bscroll-toc='true'] {
@@ -215,7 +238,9 @@
     line-height: 0;
     color: var(--muted-foreground);
     opacity: 1;
-    transition: opacity 200ms ease-in-out, color 200ms ease-in-out;
+    transition:
+        opacity 200ms ease-in-out,
+        color 200ms ease-in-out;
 }
 [data-bscroll-toc='true'] button:hover::before {
     color: var(--foreground);
