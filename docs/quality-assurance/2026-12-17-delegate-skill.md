@@ -12,6 +12,6 @@
 
 ## 테스트 부채
 
-- [ ] 실제 모델 실행에서 메시지의 규칙이 결과물에 반영되는지. 모델 제공자로 내용을 보내는 실행이라 사용자 확인 뒤에 한다. 첫 위임 실행 때 `prompt.md` 의 `[llm-rules: 결과물이 따를 컨벤션]` 절과 `result/` 를 대조한다
-- [ ] `skills/` 아래 mod 의 자동 로드. 실제 세션이 필요하다. 글로벌 설치 직후 새 세션에서 `/llm-rules-watch` 와 작업 현황 창을 확인한다
+- [x] 실제 모델 실행. 2026-12-24 에 opencode · agy 모두 성공했다([기록](./2026-12-24-workflow-agents-and-profiles.md)). 이전 메모: 메시지의 규칙이 결과물에 반영되는지. 모델 제공자로 내용을 보내는 실행이라 사용자 확인 뒤에 한다. 첫 위임 실행 때 `prompt.md` 의 `[llm-rules: 결과물이 따를 컨벤션]` 절과 `result/` 를 대조한다
+- [x] `skills/` 아래 mod 의 자동 로드. `claude plugin list` 에 `llm-rules-watch@skills-dir` 가 loaded 로 나왔다. 이 mod 는 2026-12-24 에 `llm-rules-agents` 로 바뀌었다
 - [ ] Prettier 는 저장소 의존성에 없어 `bunx prettier@3.10.3` 으로 실행했다. 포맷 검사를 테스트에 넣을지는 정하지 않았다

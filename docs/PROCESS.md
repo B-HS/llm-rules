@@ -5,6 +5,21 @@
 
 ---
 
+## 작업: opencode · agy 를 workflow 에이전트로 전환하고 프로필별 설치 추가 (완료)
+
+사용자 요청 — 우측 작업 현황 창을 없애고 opencode 실행을 workflow 창에서 본다. agy 도 같은 방식으로 쓴다. 위임 문구를 다듬고, 설치기가 회사 · 개인 Claude 프로필을 찾아 설치할 곳을 고르게 한다. README 와 사이트를 고치고 바로 쓸 테스트 프롬프트를 준다.
+
+- [x] 1. 방식 검토와 탐침 — workflow 창에 외부 행을 넣는 API 는 없고, `turn.step` 훅으로 에이전트의 응답을 대신 낼 수 있음을 확인. 병렬 · `schema` · 권한 거부 · 중단까지 가짜 명령으로 확인
+- [x] 2. mod 전환 — `llm-rules-watch` 를 없애고 `llm-rules-agents` 로 `opencode` · `agy` 에이전트 등록. 테스트 3개
+- [x] 3. 위임 문구 — 메시지에 넣는 코어를 12.7KB 에서 결과물에 적용되는 절 4.5KB 로 줄이고, 결과 파일 이름 · 추측 금지 · 마지막 답변 형식을 추가. `SKILL.md` 의 "감싸기" 를 "실행 스크립트" 로 교체
+- [x] 4. 중단 전달 — 실행 스크립트가 종료 신호를 받으면 외부 CLI 도 종료
+- [x] 5. 설치기 — 홈 폴더의 Claude 프로필 감지, `--profile` · `--all-profiles`, 이전 현황 창 mod 정리. Claude Code 안에서 원격 설치가 `/dev/tty` 때문에 멈추던 문제 수정
+- [x] 6. 문서와 사이트 — `docs/claudecode/delegate.md` 추가, README · 개요 · 홈 갱신, 명령과 코드 블록에 복사 단추 추가
+- [x] 7. 검증 — 실제 opencode(8초) · agy(49초) 를 workflow 에서 병렬 실행해 성공. 나머지는 `docs/quality-assurance/2026-12-24-workflow-agents-and-profiles.md`
+- [x] 8. 기록 — 결정은 `docs/acknowledge/2026-12-24-workflow-agents-and-profiles.md`
+
+---
+
 ## 작업: Claude Code 에디션에 opencode · agy 위임 스킬과 실행 현황 mod 추가 (완료)
 
 사용자 요청 — Claude Code 에디션을 설치하면 opencode · agy 위임 스킬과 실행 현황 mod 가 함께 설치되게 한다. 위임 실행은 llm-rules 규칙을 모델에게 보내는 메시지에 명시적으로 넣는다. 특정 작업 환경에 묶인 경로 · 이름 · 출처 표기는 넣지 않는다.
