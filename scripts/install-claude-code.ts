@@ -35,6 +35,7 @@ const TEMPLATE_HOOK_BASE = '$CLAUDE_PROJECT_DIR/.claude/hooks/llm-rules'
 const RETIRED_HOOK_FILES = ['guard-commit.sh', 'guard-push.sh', 'reinject-rules.sh', 'verify-on-stop.sh']
 const CURRENT_HOOK_FILES = ['lint-edit.sh', 'scan-secrets.sh', 'session-context.sh']
 const MIGRATED_GIT_ASK_PERMISSIONS = ['Bash(git commit:*)', 'Bash(git push:*)']
+const MAX_LOCATION_QUESTIONS = 5
 const ROOT_COMMAND_FILES = ['prepare-new.md']
 const LEGACY_IMPORT_BLOCK_BEGIN = '<!-- BEGIN: rules-convention (managed by rules/scripts/sync-claude-md.ts) -->'
 const LEGACY_IMPORT_BLOCK_END = '<!-- END: rules-convention -->'
@@ -66,7 +67,9 @@ if (args.has('--help') || args.has('-h')) {
 if (!(await Bun.file(join(ASSETS_DIR, 'settings.json')).exists())) die(`자산을 찾을 수 없습니다: ${ASSETS_DIR}`)
 
 const options: InstallOptions = { isDryRun: args.has('--dry-run'), shouldBackup: !args.has('--no-backup') }
-const ask = createAsk(args.has('--yes') || args.has('-y'))
+const shouldAcceptDefaults = args.has('--yes') || args.has('-y')
+const canAsk = !shouldAcceptDefaults && process.stdin.isTTY
+const ask = createAsk(shouldAcceptDefaults)
 
 type Location = { isGlobal: boolean; claudeDir: string }
 
@@ -83,14 +86,22 @@ const chooseLocations = (profiles: ClaudeProfile[], canChooseProject: boolean) =
         ...profiles.map((profile) => ({ label: describeProfile(profile), location: toGlobalLocation(profile.dir) })),
         ...(canChooseProject ? [{ label: '현재 프로젝트 (./.claude)', location: PROJECT_LOCATION }] : []),
     ]
-    const currentNumber = String(profiles.findIndex((profile) => profile.isCurrent) + 1)
     if (choices.length === 1) return choices.map((choice) => choice.location)
     log('설치 위치 (명령으로 고르려면 --profile <이름> 또는 --all-profiles):')
     choices.forEach((choice, index) => log(`  ${index + 1}) ${choice.label}`))
-    const selection = ask(`쉼표로 번호를 고르거나 a 로 모든 프로필에 설치, 기본 ${currentNumber}: `, currentNumber)
-    if (/^a/i.test(selection)) return profiles.map((profile) => toGlobalLocation(profile.dir))
-    const selected = selection.split(',').map((value) => choices[Number(value.trim()) - 1]?.location)
-    return [...new Set(selected.filter((location) => location !== undefined))]
+    if (!canAsk) {
+        log('입력을 받을 수 없어 현재 프로필에 설치합니다.')
+        return profiles.filter((profile) => profile.isCurrent).map((profile) => toGlobalLocation(profile.dir))
+    }
+    for (const _ of Array(MAX_LOCATION_QUESTIONS)) {
+        const answer = (prompt('설치할 번호를 입력하세요. 여러 곳은 쉼표로 구분하고, a 는 모든 프로필입니다:') ?? '').trim()
+        if (answer.toLowerCase() === 'a') return profiles.map((profile) => toGlobalLocation(profile.dir))
+        const selected = answer.split(',').map((value) => choices[Number(value.trim()) - 1]?.location)
+        const valid = selected.filter((location) => location !== undefined)
+        if (valid.length === selected.length) return [...new Set(valid)]
+        log(`1 부터 ${choices.length} 까지의 번호나 a 를 입력해야 합니다.`)
+    }
+    return die('설치 위치를 고르지 않아 아무것도 설치하지 않았습니다.')
 }
 
 const resolveLocations = async () => {

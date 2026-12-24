@@ -17,6 +17,7 @@
 - [x] 6. 문서와 사이트 — `docs/claudecode/delegate.md` 추가, README · 개요 · 홈 갱신, 명령과 코드 블록에 복사 단추 추가
 - [x] 7. 검증 — 실제 opencode(8초) · agy(49초) 를 workflow 에서 병렬 실행해 성공. 나머지는 `docs/quality-assurance/2026-12-24-workflow-agents-and-profiles.md`
 - [x] 8. 기록 — 결정은 `docs/acknowledge/2026-12-24-workflow-agents-and-profiles.md`
+- [x] 9. 설치 위치 질문 수정 — 빈 입력이 기본 프로필로 처리되던 문제를 고침. `docs/bug/2026-12-24-install-profile-default.md`
 
 ---
 

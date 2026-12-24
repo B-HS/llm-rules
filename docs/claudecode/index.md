@@ -10,7 +10,7 @@ bun run install-claude-code --project --all
 bun run install-claude-code --global --all --dry-run
 ```
 
-`--global` 은 홈 폴더 바로 아래에서 Claude 프로필을 찾아 어디에 설치할지 묻는다. 회사 · 개인 계정을 `CLAUDE_CONFIG_DIR` 로 나눠 쓰면 프로필마다 고를 수 있다.
+`--global` 은 홈 폴더 바로 아래에서 Claude 프로필을 찾아 어디에 설치할지 묻는다. 프로필이 둘 이상이면 번호를 입력해야 설치를 시작한다. 회사 · 개인 계정을 `CLAUDE_CONFIG_DIR` 로 나눠 쓰면 프로필마다 고를 수 있다.
 
 | 명령 | 설치 위치 |
 | --- | --- |
