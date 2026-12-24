@@ -1,16 +1,5 @@
 #!/usr/bin/env bun
-import {
-    chmodSync,
-    existsSync,
-    mkdirSync,
-    mkdtempSync,
-    readdirSync,
-    readFileSync,
-    realpathSync,
-    rmSync,
-    statSync,
-    writeFileSync,
-} from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import {
@@ -29,6 +18,7 @@ import {
     assertPlainPath,
     compareSnapshots,
     fail,
+    forwardStopSignals,
     gitConfigFiles,
     gitRepoOf,
     isLocked,
@@ -837,6 +827,9 @@ const buildConditions = (ctx: Ctx) => {
         ...(unscanned.size ? [`- 2MB 를 넘거나 바이너리라서 읽을 수 없는 파일(${unscanned.size}개): ${list([...unscanned].sort())}`] : []),
         `- 셸은 읽기 전용 명령(${shellCmds.join(', ')})만 쓸 수 있고 리다이렉트(>), 명령 치환($( ), 백틱), 프로세스 치환은 막혀 있다. > 나 백틱을 찾을 때는 rg 패턴에 \\x3e, \\x60 으로 쓴다(예: rg '=\\x3e' <경로>).`,
         '- 권한이 거부되면 우회하지 말고, 무엇이 막혔는지 결과 폴더의 파일에 적는다.',
+        `- 작업에서 파일 이름을 정하지 않았으면 ${ctx.resultDir}/answer.md 하나에 쓴다.`,
+        '- 근거를 찾지 못한 내용은 추측하지 않고, 확인하지 못했다고 결과 파일에 적는다.',
+        '- 마지막 답변에는 쓴 파일 이름과 확인하지 못한 점만 짧게 적는다.',
     ]
 }
 
@@ -1286,6 +1279,7 @@ const runOpencode = async (ctx: Ctx): Promise<number> => {
         stdout: Bun.file(join(ctx.outDir, OUT.events)),
         stderr: Bun.file(join(ctx.outDir, OUT.stderr)),
     })
+    forwardStopSignals(proc)
     let timedOut = false
     const timer = setTimeout(() => {
         timedOut = true
@@ -1321,6 +1315,7 @@ const runOpencode = async (ctx: Ctx): Promise<number> => {
     const meta = {
         tool: TOOL_NAME,
         status,
+        cli_ok: opencodeOk,
         started_at: started.toISOString(),
         finished_at: finished.toISOString(),
         duration_ms: finished.getTime() - started.getTime(),

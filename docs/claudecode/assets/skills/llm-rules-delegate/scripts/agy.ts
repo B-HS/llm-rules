@@ -18,6 +18,7 @@ import {
     assertPlainPath,
     compareSnapshots,
     fail,
+    forwardStopSignals,
     gitConfigFiles,
     gitRepoOf,
     isLocked,
@@ -605,6 +606,9 @@ const buildConditions = (ctx: Ctx) => {
         ...(unscanned.size ? [`- 2MB 를 넘거나 바이너리라서 읽을 수 없는 파일(${unscanned.size}개): ${list([...unscanned].sort())}`] : []),
         `- 셸은 읽기 전용 명령(${shellCmds.join(', ')})만 쓸 수 있다. 그 밖의 명령, 리다이렉트(>), 명령 치환($( ), 백틱)은 거부된다. 셸 명령은 결과 폴더 밖에 쓸 수 없다.`,
         '- 권한이 거부되면 우회하지 말고, 무엇이 막혔는지 결과 폴더의 파일에 적는다. 사용자에게 묻지 않는다(답할 사람이 없다).',
+        `- 작업에서 파일 이름을 정하지 않았으면 ${ctx.resultDir}/answer.md 하나에 쓴다.`,
+        '- 근거를 찾지 못한 내용은 추측하지 않고, 확인하지 못했다고 결과 파일에 적는다.',
+        '- 마지막 답변에는 쓴 파일 이름과 확인하지 못한 점만 짧게 적는다.',
     ]
 }
 
@@ -964,6 +968,7 @@ const runAgy = async (ctx: Ctx): Promise<number> => {
         stdout: Bun.file(join(ctx.outDir, OUT.response)),
         stderr: Bun.file(join(ctx.outDir, OUT.stderr)),
     })
+    forwardStopSignals(proc)
     let timedOut = false
     const timer = setTimeout(
         () => {
@@ -1012,6 +1017,7 @@ const runAgy = async (ctx: Ctx): Promise<number> => {
     const meta = {
         tool: TOOL_NAME,
         status,
+        cli_ok: agyOk,
         started_at: started.toISOString(),
         finished_at: finished.toISOString(),
         duration_ms: finished.getTime() - started.getTime(),

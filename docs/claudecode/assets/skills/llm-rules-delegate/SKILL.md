@@ -1,6 +1,6 @@
 ---
 name: llm-rules-delegate
-description: 사용자가 opencode 나 agy(Antigravity CLI)에 코드 검색이나 문서 · 코드 초안을 맡기라고 요청했을 때 쓴다. 권한을 좁힌 설정과 macOS 샌드박스에서 외부 모델을 실행하고, llm-rules 규칙을 메시지에 넣은 뒤 결과 폴더의 산출물을 메인 세션이 검증한다.
+description: 사용자가 opencode 나 agy(Antigravity CLI)에 코드 검색이나 문서 · 코드 초안을 맡기라고 요청했을 때 쓴다. workflow 나 Agent 도구에서 llm-rules-agents 에이전트로 부르거나 스크립트를 직접 실행한다. 외부 모델은 권한을 좁힌 설정과 macOS 샌드박스에서 돌고, 메인 세션이 결과를 검증한다.
 ---
 
 # opencode · agy 위임
@@ -16,10 +16,37 @@ description: 사용자가 opencode 나 agy(Antigravity CLI)에 코드 검색이�
 ## 준비
 
 - macOS(`/usr/bin/sandbox-exec`), Bun, 쓸 CLI(`opencode` 또는 `agy`)와 그 모델 제공자 로그인이 필요하다.
-- llm-rules `rules` 항목이 `{{RULES_DIR}}` 에 설치되어 있어야 한다. 없으면 감싸기가 실행을 거부한다.
+- llm-rules `rules` 항목이 `{{RULES_DIR}}` 에 설치되어 있어야 한다. 없으면 실행 스크립트가 거부한다.
 - 기본 모델은 opencode `{{MODEL_OPENCODE}}`(변형 `max`), agy `{{MODEL_AGY}}` 다. `--model` 로 바꾼다.
 
-## 절차
+## 에이전트로 부르기
+
+`llm-rules-agents` mod 가 설치되어 있으면 에이전트 두 개를 쓸 수 있다. 실행은 workflow 창이나 에이전트 목록에 한 행으로 보이고, 결과 파일의 내용이 에이전트의 답으로 돌아온다. 병렬 실행이나 다른 에이전트와 섞은 작업은 이 방법을 쓴다.
+
+| 에이전트 | CLI |
+| --- | --- |
+| `llm-rules-agents:opencode` | opencode |
+| `llm-rules-agents:agy` | agy |
+
+- workflow 스크립트에서는 `agent()` 의 `agentType` 에, Agent 도구에서는 `subagent_type` 에 이름을 넣는다. Workflow 도구는 사용자가 workflow 나 다중 에이전트 진행을 요청했을 때만 쓴다.
+- 프롬프트 앞머리에 `키: 값` 줄을 두고 그 아래에 작업을 적는다. 키는 `read` · `rule`(여러 줄 가능), `model` · `variant`(opencode) · `effort`(agy) · `timeout-min` 이고 뜻은 아래 인자 표와 같다. `read` 는 절대 경로로 쓴다.
+
+    ```js
+    const found = await agent('read: /repo/src\n\ncreateAppError 를 부르는 곳을 경로:줄 로 모두 찾는다', {
+      label: 'opencode: 호출부 검색',
+      agentType: 'llm-rules-agents:opencode',
+    })
+    ```
+
+- 에이전트는 이 대화를 보지 못하고, 한 번 끝나면 이어서 실행할 수 없다. 필요한 맥락은 작업에 모두 적는다.
+- `schema` 를 주면 외부 모델이 끝난 뒤 Haiku 가 결과를 그 형식으로 옮긴다.
+- 실행은 `mcp__llm-rules-agents__delegate` 도구의 권한 검사를 거친다. 도구 입력에 보낼 경로와 작업이 그대로 보인다.
+- 답이 `위임 실패` 로 시작하면 이유를 사용자에게 알린다. 같은 작업을 Claude 로 바꿔 진행할지는 사용자가 정한다.
+- 답에 `주의` 줄이 있으면 실행하는 동안 저장소가 바뀐 것이다. 다른 에이전트가 고친 파일인지 확인한다.
+
+## 스크립트 직접 실행
+
+보낼 범위를 미리 보거나 `--allow-git` 처럼 에이전트가 받지 않는 인자가 필요할 때 쓴다.
 
 1. 작업 파일을 scratchpad 에 쓴다. 찾거나 쓸 내용, 결과 파일 이름과 형식(예: `result/summary.md`, 근거는 `경로:줄`)을 적는다.
 2. `--dry-run` 으로 보낼 범위를 확인한다. `# 0. 실행 전 검사` 의 거부 파일과 `# 4-1` 의 넣을 규칙을 보고, 필요한 파일이 빠졌으면 `--read` 를 고친다.
@@ -35,7 +62,7 @@ description: 사용자가 opencode 나 agy(Antigravity CLI)에 코드 검색이�
     LLM_RULES_DELEGATE_OK=1 bun {{SKILLS_DIR}}/llm-rules-delegate/scripts/opencode.ts --task <작업 파일> --out <출력 폴더> --read <경로>
     ```
 
-5. `meta.json` 의 `status` 가 `ok` 인지 보고, `result/` 의 파일을 실제 코드와 대조한 뒤 필요한 곳으로 옮긴다. 감싸기는 결과가 비었는지만 확인하고 내용이 맞는지는 판단하지 않는다.
+5. `meta.json` 의 `status` 가 `ok` 인지 보고, `result/` 의 파일을 실제 코드와 대조한 뒤 필요한 곳으로 옮긴다. 스크립트는 결과가 비었는지만 확인하고 내용이 맞는지는 판단하지 않는다.
 
 agy 는 같은 절차로 `scripts/agy.ts` 를 쓴다. 다른 점은 아래와 같다.
 
@@ -43,14 +70,14 @@ agy 는 같은 절차로 `scripts/agy.ts` 를 쓴다. 다른 점은 아래와 �
 - `--variant` 대신 `--effort` 를 받는다.
 - 셸 명령은 agy 의 터미널 샌드박스(`--sandbox`)에서 돌고, 경로마다 적은 `read_file` 거부 규칙이 그 밖을 막는다.
 
-서브에이전트에게는 실행을 맡기지 않고 `result/` 대조만 맡긴다. 전송에 대한 사용자 동의는 메인 세션의 대화에만 있기 때문이다.
+스크립트를 직접 실행하는 일은 메인 세션만 한다. 다른 서브에이전트에게는 `result/` 대조만 맡긴다. 전송에 대한 사용자 동의가 메인 세션의 대화에 있기 때문이다.
 
 ## llm-rules 규칙 주입
 
-- 감싸기는 모델 설정을 실행마다 임시 폴더로 바꾸고 홈 폴더 읽기를 막는다. 그래서 모델은 전역 지침이나 `{{RULES_DIR}}` 의 파일을 스스로 읽지 못하고, 감싸기가 규칙 본문을 메시지의 `[llm-rules: 결과물이 따를 컨벤션]` 절에 넣는다.
-- `core.md` 는 항상 넣는다. 도메인 규칙은 `paths:` 범위가 `--read` 안의 파일(저장소 루트 기준 경로)과 맞을 때 넣는다.
+- 실행 스크립트는 모델 설정을 실행마다 임시 폴더로 바꾸고 홈 폴더 읽기를 막는다. 그래서 모델은 전역 지침이나 `{{RULES_DIR}}` 의 파일을 스스로 읽지 못하고, 스크립트가 규칙 본문을 메시지의 `[llm-rules: 결과물이 따를 컨벤션]` 절에 넣는다.
+- `core.md` 에서는 결과물에 적용되는 구현 원칙 · 보안 · 코드 규칙 요약 절만 항상 넣는다. 도메인 규칙은 `paths:` 범위가 `--read` 안의 파일(저장소 루트 기준 경로)과 맞을 때 넣는다.
 - 결과물이 읽는 파일과 다른 영역이면 `--rule <이름>` 으로 더한다. 예를 들어 문서만 읽고 React 컴포넌트를 쓰게 할 때는 `--rule frontend --rule fsd` 를 준다.
-- 커밋, `docs/` 기록, 사용자에게 묻기 같은 절차 규칙은 따르지 않는다고 메시지에 적는다. 그 일은 메인 세션이 한다.
+- 커밋, `docs/` 기록, 웹 문서 확인, 사용자에게 묻기는 메인 세션이 한다고 메시지에 적는다.
 - 넣은 규칙과 이유는 `--dry-run` 의 `# 4-1`, 실행 로그, `meta.json` 의 `llm_rules` 에 남는다. `--no-rules` 는 규칙을 빼야 할 이유가 있을 때만 쓴다.
 
 ## 인자
@@ -87,7 +114,7 @@ agy 는 같은 절차로 `scripts/agy.ts` 를 쓴다. 다른 점은 아래와 �
 
 종료 코드는 0 성공, 1 CLI 실패나 시간 초과, 2 사후 검사 실패, 3 잠금, 64 인자 · `--read` · 규칙 검사 거부다.
 
-## 실행 현황과 정리
+## 정리
 
-- `llm-rules-watch` mod 가 설치되어 있으면 실행이 시작될 때 작업 현황 창이 열리고, 도구 호출 수 · 단계 · 비용 · 마지막 동작과 백그라운드 작업을 보여 준다. `/llm-rules-watch` 로 직접 연다.
-- 실행이 끝나면 `--out` 폴더와 CLI 쪽 기록 하나가 남는다. opencode 는 `opencode session delete <meta.json 의 session_id>`, agy 는 `agy conversations clean <meta.json 의 conversation_id>` 로 지운다.
+- 에이전트로 부른 실행은 `/private/tmp/llm-rules-delegate.*/out` 에 같은 출력을 남긴다.
+- 실행이 끝나면 출력 폴더와 CLI 쪽 기록 하나가 남는다. opencode 는 `opencode session delete <meta.json 의 session_id>`, agy 는 `agy conversations clean <meta.json 의 conversation_id>` 로 지운다.

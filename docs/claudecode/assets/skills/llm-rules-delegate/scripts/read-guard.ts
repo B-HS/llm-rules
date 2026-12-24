@@ -175,6 +175,10 @@ export const LOCK_ENV = 'LLM_RULES_DELEGATE_OK'
 
 export const isLocked = () => process.env[LOCK_ENV] !== '1'
 
+export const forwardStopSignals = (child: { kill: (signal: 'SIGTERM') => void }) => {
+    for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) process.once(signal, () => child.kill('SIGTERM'))
+}
+
 export const lockRefusal = (destination: string) =>
     [
         `실행을 거부합니다: ${LOCK_ENV}=1 이 없습니다.`,

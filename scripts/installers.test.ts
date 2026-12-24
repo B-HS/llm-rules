@@ -292,13 +292,16 @@ describe('Claude Code 설치기', () => {
         })
     })
 
-    test('위임 스킬과 실행 현황 mod 를 skills 폴더에 설치하고 모델 슬러그를 채운다', async () => {
+    test('위임 스킬과 에이전트 mod 를 skills 폴더에 설치하고 이전 현황 창 mod 를 지운다', async () => {
         await withTempRoot(async (root) => {
             const target = await createTarget(root, 'claude-delegate')
             const claudeDir = join(target, '.claude')
             const userSkillDir = join(claudeDir, 'skills', 'my-skill')
             await mkdir(userSkillDir, { recursive: true })
             await writeFile(join(userSkillDir, 'SKILL.md'), 'user skill')
+            const retiredModDir = join(claudeDir, 'skills', 'llm-rules-watch')
+            await mkdir(retiredModDir, { recursive: true })
+            await writeFile(join(retiredModDir, 'old.txt'), 'old mod')
 
             await runInstaller(CLAUDE_INSTALLER, ['--target', target, '--skills', '--mods', '--opencode-model', 'provider/custom-model'])
             const skillDir = join(claudeDir, 'skills', 'llm-rules-delegate')
@@ -311,9 +314,10 @@ describe('Claude Code 설치기', () => {
             expect(opencode).toContain("const DEFAULT_MODEL = 'provider/custom-model'")
             expect(UNRESOLVED_TOKEN_PATTERN.test(`${skill}${opencode}${agy}`)).toBe(false)
 
-            const modDir = join(claudeDir, 'skills', 'llm-rules-watch')
-            expect(readJsonRecord(await readFileText(join(modDir, '.claude-plugin', 'plugin.json'))).name).toBe('llm-rules-watch')
-            expect(await Bun.file(join(modDir, 'hooks', 'register.tsx')).exists()).toBe(true)
+            const modDir = join(claudeDir, 'skills', 'llm-rules-agents')
+            expect(readJsonRecord(await readFileText(join(modDir, '.claude-plugin', 'plugin.json'))).name).toBe('llm-rules-agents')
+            expect(await Bun.file(join(modDir, 'hooks', 'register.ts')).exists()).toBe(true)
+            expect(await Bun.file(join(retiredModDir, 'old.txt')).exists()).toBe(false)
             expect(await readFileText(join(userSkillDir, 'SKILL.md'))).toBe('user skill')
         })
     })

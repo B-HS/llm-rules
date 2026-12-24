@@ -1,0 +1,5 @@
+{
+    "name": "llm-rules-agents",
+    "version": "1.0.0",
+    "description": "Runs opencode and agy as Claude Code subagents, in workflows and the Agent tool"
+}

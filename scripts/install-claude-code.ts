@@ -24,6 +24,7 @@ import {
 
 const ALL_ITEMS = ['rules', 'settings', 'hooks', 'commands', 'agents', 'output-style', 'skills', 'mods'] as const
 const DIRECTORY_ITEMS = ['skills', 'mods'] as const
+const RETIRED_DIRECTORIES = { skills: [], mods: ['llm-rules-watch'] } as const
 const DEFAULT_DELEGATE_MODELS = { opencode: 'ollama-cloud/deepseek-v4.1-flash:1214', agy: 'gemini-4-neon-high' }
 const RENDERED_ASSET_PATTERN = /\.(md|ts|tsx|json)$/
 const ENGINE_TYPES_PATH = `${sep}.claude-plugin${sep}types`
@@ -178,6 +179,12 @@ const installDirectories = async (item: (typeof DIRECTORY_ITEMS)[number]) => {
         for (const file of renderedFiles) await Bun.write(file, replaceTokens(await Bun.file(file).text(), tokens))
     }
     log(`${item}: ${names.join(', ')} → ${skillsDir}`)
+    for (const name of RETIRED_DIRECTORIES[item]) {
+        const retiredDir = join(skillsDir, name)
+        if (!(await pathExists(retiredDir))) continue
+        await rm(retiredDir, { recursive: true, force: true })
+        log(`migration: ${retiredDir} 제거`)
+    }
 }
 
 const isManagedHookHandler = (handler: unknown) => {
@@ -260,6 +267,8 @@ log(`항목: ${items.join(', ')}`)
 if (options.isDryRun) log('dry-run: 파일을 수정하지 않습니다.')
 if (items.includes('settings') && !items.includes('hooks')) warn('settings 만 선택했습니다. hooks 항목이 없으면 hook 이 동작하지 않습니다.')
 if (items.includes('skills') && process.platform !== 'darwin') warn('llm-rules-delegate 는 macOS 의 sandbox-exec 가 있어야 실행됩니다.')
+if (items.includes('mods') && !items.includes('skills'))
+    warn('mods 만 선택했습니다. skills 항목이 없으면 opencode · agy 에이전트가 실행 스크립트를 찾지 못합니다.')
 if (items.includes('skills') && !items.includes('rules')) warn('skills 만 선택했습니다. rules 항목이 없으면 위임 실행이 규칙 폴더를 찾지 못합니다.')
 
 if (items.includes('rules')) await installRules()

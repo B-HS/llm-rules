@@ -7,10 +7,12 @@ const CORE_RULE = 'core'
 const RULE_EXTENSION = '.md'
 const FRONTMATTER_PATTERN = /^---\n([\s\S]*?)\n---\n+/
 const PATH_ITEM_PATTERN = /^\s*-\s*["']?(.+?)["']?\s*$/
+const CORE_RESULT_SECTIONS = ['구현 원칙', '보안', '코드 규칙 요약']
+const CORE_SECTION_BREAK = /^(?=## )/m
 const SECTION_TITLE = '[llm-rules: 결과물이 따를 컨벤션]'
 const SECTION_GUIDE = [
     '- 아래 규칙은 사용자가 모든 프로젝트에 적용하는 코딩 컨벤션이다. 결과 폴더에 쓰는 코드와 문서는 이 규칙을 따른다.',
-    '- 커밋 · 푸시, docs/ 기록과 체크리스트, 사용자에게 묻기, 커맨드 · 서브에이전트 · workflow 같은 작업 절차는 이 실행을 맡긴 메인 세션이 처리하므로 이 실행에서는 따르지 않는다.',
+    '- docs/ 기록, 커밋, 웹 문서 확인, 사용자에게 묻기는 이 실행을 맡긴 메인 세션이 한다. 규칙에 적혀 있어도 이 실행에서는 하지 않는다.',
     '- 작업 지시가 규칙과 다르면 작업 지시를 따르고, 다른 점을 결과 폴더의 파일에 적는다.',
 ]
 
@@ -29,6 +31,14 @@ const parseRule = (dir: string, file: string): RuleFile => {
         return pattern ? [new Bun.Glob(pattern)] : []
     })
     return { name: file.slice(0, -RULE_EXTENSION.length), globs, body: source.replace(FRONTMATTER_PATTERN, '').trim() }
+}
+
+const toResultRules = (rule: RuleFile) => {
+    if (rule.name !== CORE_RULE) return rule.body
+    const sections = rule.body
+        .split(CORE_SECTION_BREAK)
+        .filter((section) => CORE_RESULT_SECTIONS.some((title) => section.startsWith(`## ${title}\n`)))
+    return sections.length > 0 ? sections.map((section) => section.trim()).join('\n\n') : rule.body
 }
 
 const readRules = (dir: string) => {
@@ -71,7 +81,7 @@ export const planRules = (options: RulesOptions, rulePaths: string[]): RulesPlan
         })
         .sort((a, b) => Number(b.rule.name === CORE_RULE) - Number(a.rule.name === CORE_RULE))
     const selected = picked.map(({ rule, reason }) => ({ name: rule.name, reason }))
-    const blocks = picked.map(({ rule }) => `<llm-rules file="${rule.name}${RULE_EXTENSION}">\n${rule.body}\n</llm-rules>`)
+    const blocks = picked.map(({ rule }) => `<llm-rules file="${rule.name}${RULE_EXTENSION}">\n${toResultRules(rule)}\n</llm-rules>`)
     const summary = `- 넣은 규칙: ${selected.map((rule) => `${rule.name}(${rule.reason})`).join(', ')}`
     const text = [SECTION_TITLE, ...SECTION_GUIDE, summary, '', blocks.join('\n\n')].join('\n')
     return { dir: options.dir, selected, text, bytes: Buffer.byteLength(text) }

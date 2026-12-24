@@ -27,6 +27,7 @@ allowed-tools: Read, Write, Edit, Glob, Grep, Bash
 | `verification-worker` | 타입체크·테스트·실행 확인 |
 | `edge-case-verification-worker` | 주 검증 뒤에 남은 애매한 점 하나의 판정 |
 | reviewer 7종 | 구현 뒤 해당 영역의 의미 리뷰 |
+| `llm-rules-agents:opencode` · `llm-rules-agents:agy` | 사용자가 opencode · agy 를 쓰라고 했을 때의 읽기 전용 검색과 초안. 프롬프트 형식은 `llm-rules-delegate` 스킬을 따른다 |
 
 ## 위임할 때 전달할 내용
 

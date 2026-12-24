@@ -22,6 +22,11 @@ describe('위임 메시지의 llm-rules 규칙', () => {
         expect(selectedNames([], ['src/routes/user.ts'])).toEqual(['core', 'backend', 'comments', 'common', 'security'])
     })
 
+    test('코어에서는 결과물에 적용되는 절만 넣는다', () => {
+        const { text } = planRules({ dir: RULES_DIR, requested: [], isDisabled: false }, ['README.md'])
+        expect(text.match(/^## .+$/gm)).toEqual(['## 구현 원칙', '## 보안', '## 코드 규칙 요약'])
+    })
+
     test('--rule 로 더한 규칙은 경로와 관계없이 넣고 이유를 남긴다', () => {
         const plan = planRules({ dir: RULES_DIR, requested: ['frontend'], isDisabled: false }, ['README.md'])
         expect(plan.selected).toEqual([
