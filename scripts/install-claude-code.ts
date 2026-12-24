@@ -1,8 +1,8 @@
 #!/usr/bin/env bun
 
-import { homedir } from 'node:os'
-import { join, resolve, sep } from 'node:path'
+import { basename, join, resolve, sep } from 'node:path'
 import { cp, mkdir, readdir, rm } from 'node:fs/promises'
+import { DEFAULT_CLAUDE_DIR, detectClaudeProfiles, toDisplayPath, type ClaudeProfile } from './lib/claude-profiles'
 import {
     backupFile,
     copyRenderedFiles,
@@ -39,7 +39,6 @@ const ROOT_COMMAND_FILES = ['prepare-new.md']
 const LEGACY_IMPORT_BLOCK_BEGIN = '<!-- BEGIN: rules-convention (managed by rules/scripts/sync-claude-md.ts) -->'
 const LEGACY_IMPORT_BLOCK_END = '<!-- END: rules-convention -->'
 const LEGACY_CONVENTION_MARKER_FILES = ['index.md', 'ai-process.md']
-const HOME_DIR = homedir()
 const ASSETS_DIR = resolve(import.meta.dir, '../docs/claudecode/assets')
 const RULES_SOURCE_DIR = resolve(import.meta.dir, '../docs/claudecode/rules')
 
@@ -52,7 +51,10 @@ if (args.has('--help') || args.has('-h')) {
             '',
             '사용법: bun run install-claude-code [위치] [항목] [옵션]',
             '',
-            '위치: --global | --project | --target <dir>',
+            '위치: --global | --profile <dir> | --all-profiles | --project | --target <dir>',
+            '  --global        홈 폴더에서 찾은 Claude 프로필 중에서 고릅니다. 입력을 받을 수 없거나 -y 면 현재 프로필(CLAUDE_CONFIG_DIR, 없으면 ~/.claude)에 설치합니다.',
+            '  --profile       설치할 프로필 폴더. 여러 번 줄 수 있고, 찾은 프로필은 폴더 이름만 적어도 됩니다.',
+            '  --all-profiles  찾은 모든 프로필에 설치합니다.',
             `항목: --all | ${ALL_ITEMS.map((item) => `--${item}`).join(' | ')}`,
             `위임 모델: --opencode-model <slug> (기본 ${DEFAULT_DELEGATE_MODELS.opencode}) --agy-model <slug> (기본 ${DEFAULT_DELEGATE_MODELS.agy})`,
             '옵션: --dry-run --yes/-y --no-backup --help/-h',
@@ -66,39 +68,79 @@ if (!(await Bun.file(join(ASSETS_DIR, 'settings.json')).exists())) die(`자산�
 const options: InstallOptions = { isDryRun: args.has('--dry-run'), shouldBackup: !args.has('--no-backup') }
 const ask = createAsk(args.has('--yes') || args.has('-y'))
 
-const resolveLocation = () => {
-    const target = args.get('--target')
-    if (target) return { isGlobal: false, claudeDir: resolve(target, '.claude') }
-    if (args.has('--project')) return { isGlobal: false, claudeDir: resolve(process.cwd(), '.claude') }
-    if (args.has('--global')) return { isGlobal: true, claudeDir: join(HOME_DIR, '.claude') }
-    const choice = ask('설치 위치 [1] 글로벌(~/.claude) [2] 프로젝트(./.claude), 기본 1: ', '1')
-    return choice === '2'
-        ? { isGlobal: false, claudeDir: resolve(process.cwd(), '.claude') }
-        : { isGlobal: true, claudeDir: join(HOME_DIR, '.claude') }
+type Location = { isGlobal: boolean; claudeDir: string }
+
+const toGlobalLocation = (claudeDir: string): Location => ({ isGlobal: true, claudeDir })
+const PROJECT_LOCATION: Location = { isGlobal: false, claudeDir: resolve(process.cwd(), '.claude') }
+
+const describeProfile = (profile: ClaudeProfile) => {
+    const notes = [profile.isCurrent ? '현재 프로필' : '', profile.hasLlmRules ? 'llm-rules 설치됨' : ''].filter(Boolean)
+    return `${toDisplayPath(profile.dir)}${notes.length > 0 ? ` (${notes.join(', ')})` : ''}`
 }
 
-const location = resolveLocation()
+const chooseLocations = (profiles: ClaudeProfile[], canChooseProject: boolean) => {
+    const choices = [
+        ...profiles.map((profile) => ({ label: describeProfile(profile), location: toGlobalLocation(profile.dir) })),
+        ...(canChooseProject ? [{ label: '현재 프로젝트 (./.claude)', location: PROJECT_LOCATION }] : []),
+    ]
+    const currentNumber = String(profiles.findIndex((profile) => profile.isCurrent) + 1)
+    if (choices.length === 1) return choices.map((choice) => choice.location)
+    log('설치 위치 (명령으로 고르려면 --profile <이름> 또는 --all-profiles):')
+    choices.forEach((choice, index) => log(`  ${index + 1}) ${choice.label}`))
+    const selection = ask(`쉼표로 번호를 고르거나 a 로 모든 프로필에 설치, 기본 ${currentNumber}: `, currentNumber)
+    if (/^a/i.test(selection)) return profiles.map((profile) => toGlobalLocation(profile.dir))
+    const selected = selection.split(',').map((value) => choices[Number(value.trim()) - 1]?.location)
+    return [...new Set(selected.filter((location) => location !== undefined))]
+}
+
+const resolveLocations = async () => {
+    const target = args.get('--target')
+    if (target) return [{ isGlobal: false, claudeDir: resolve(target, '.claude') }]
+    if (args.has('--project')) return [PROJECT_LOCATION]
+    const profiles = await detectClaudeProfiles()
+    if (args.has('--all-profiles')) return profiles.map((profile) => toGlobalLocation(profile.dir))
+    if (args.has('--profile')) {
+        const requested = args.getAll('--profile').filter((value) => !value.startsWith('--'))
+        const dirs = requested.map((value) => profiles.find((profile) => basename(profile.dir) === value)?.dir ?? resolve(value))
+        return [...new Set(dirs)].map(toGlobalLocation)
+    }
+    return chooseLocations(profiles, !args.has('--global'))
+}
+
+const createContext = ({ isGlobal, claudeDir }: Location) => {
+    const isDefaultDir = claudeDir === DEFAULT_CLAUDE_DIR
+    const globalDirText = isDefaultDir ? '~/.claude' : claudeDir
+    const claudeDirText = isGlobal ? globalDirText : '.claude'
+    const globalHookBase = `${isDefaultDir ? '$HOME/.claude' : claudeDir}/hooks/llm-rules`
+    return {
+        claudeDir,
+        rulesDir: join(claudeDir, 'rules', 'llm-rules'),
+        hooksDir: join(claudeDir, 'hooks', 'llm-rules'),
+        skillsDir: join(claudeDir, 'skills'),
+        hookCommandBase: isGlobal ? globalHookBase : TEMPLATE_HOOK_BASE,
+        tokens: {
+            RULES_DIR: `${claudeDirText}/rules/llm-rules`,
+            SKILLS_DIR: `${claudeDirText}/skills`,
+            MODEL_OPENCODE: args.get('--opencode-model') ?? DEFAULT_DELEGATE_MODELS.opencode,
+            MODEL_AGY: args.get('--agy-model') ?? DEFAULT_DELEGATE_MODELS.agy,
+        },
+    }
+}
+
+type InstallContext = ReturnType<typeof createContext>
+
+const locations = await resolveLocations()
+if (locations.length === 0) die('선택된 설치 위치가 없습니다.')
 const items = selectItems(ALL_ITEMS, args, ask)
 if (items.length === 0) die('선택된 설치 항목이 없습니다.')
 
-const rulesDir = join(location.claudeDir, 'rules', 'llm-rules')
-const hooksDir = join(location.claudeDir, 'hooks', 'llm-rules')
-const skillsDir = join(location.claudeDir, 'skills')
-const tokens = {
-    RULES_DIR: location.isGlobal ? '~/.claude/rules/llm-rules' : '.claude/rules/llm-rules',
-    SKILLS_DIR: location.isGlobal ? '~/.claude/skills' : '.claude/skills',
-    MODEL_OPENCODE: args.get('--opencode-model') ?? DEFAULT_DELEGATE_MODELS.opencode,
-    MODEL_AGY: args.get('--agy-model') ?? DEFAULT_DELEGATE_MODELS.agy,
-}
-const hookCommandBase = location.isGlobal ? '$HOME/.claude/hooks/llm-rules' : TEMPLATE_HOOK_BASE
-
 const toStringArray = (value: unknown) => (Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [])
 
-const migrateLegacyConvention = async () => {
-    const claudeMdPath = join(location.claudeDir, 'CLAUDE.md')
+const migrateLegacyConvention = async ({ claudeDir }: InstallContext) => {
+    const claudeMdPath = join(claudeDir, 'CLAUDE.md')
     const original = await readTextIfExists(claudeMdPath)
     const next = removeMarkedBlock(original, LEGACY_IMPORT_BLOCK_BEGIN, LEGACY_IMPORT_BLOCK_END)
-    const conventionDir = join(location.claudeDir, 'convention')
+    const conventionDir = join(claudeDir, 'convention')
     const markerChecks = await Promise.all(LEGACY_CONVENTION_MARKER_FILES.map((file) => pathExists(join(conventionDir, file))))
     const hasLegacyConventionDir = markerChecks.every(Boolean)
 
@@ -120,20 +162,20 @@ const migrateLegacyConvention = async () => {
     }
 }
 
-const installRules = async () => {
+const installRules = async (context: InstallContext) => {
     await copyRenderedFiles({
         sourceDir: RULES_SOURCE_DIR,
-        targetDir: rulesDir,
+        targetDir: context.rulesDir,
         extension: '.md',
         label: 'rules',
         options,
-        tokens,
+        tokens: context.tokens,
         shouldResetTarget: true,
     })
-    await migrateLegacyConvention()
+    await migrateLegacyConvention(context)
 }
 
-const installHooks = async () => {
+const installHooks = async ({ hooksDir }: InstallContext) => {
     await copyRenderedFiles({
         sourceDir: join(ASSETS_DIR, 'hooks'),
         targetDir: hooksDir,
@@ -145,14 +187,14 @@ const installHooks = async () => {
     await removeFiles(hooksDir, RETIRED_HOOK_FILES, options)
 }
 
-const installCommands = async () => {
+const installCommands = async ({ claudeDir, tokens }: InstallContext) => {
     const sourceDir = join(ASSETS_DIR, 'commands')
-    const namespacedDir = join(location.claudeDir, 'commands', 'llm-rules')
+    const namespacedDir = join(claudeDir, 'commands', 'llm-rules')
     await copyRenderedFiles({ sourceDir, targetDir: namespacedDir, extension: '.md', label: 'commands', options, tokens, shouldResetTarget: true })
     if (options.isDryRun) return
     await removeFiles(namespacedDir, ROOT_COMMAND_FILES, options)
     for (const file of ROOT_COMMAND_FILES) {
-        await Bun.write(join(location.claudeDir, 'commands', file), replaceTokens(await Bun.file(join(sourceDir, file)).text(), tokens))
+        await Bun.write(join(claudeDir, 'commands', file), replaceTokens(await Bun.file(join(sourceDir, file)).text(), tokens))
     }
 }
 
@@ -164,7 +206,7 @@ const listFilesRecursively = async (directory: string): Promise<string[]> => {
     return nested.flat()
 }
 
-const installDirectories = async (item: (typeof DIRECTORY_ITEMS)[number]) => {
+const installDirectories = async ({ skillsDir, tokens }: InstallContext, item: (typeof DIRECTORY_ITEMS)[number]) => {
     const sourceDir = join(ASSETS_DIR, item)
     const names = (await readdir(sourceDir, { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name)
     if (options.isDryRun) {
@@ -226,8 +268,8 @@ const mergeHooks = (current: unknown, template: unknown) => {
     return Object.fromEntries(merged.filter(([, entries]) => entries.length > 0))
 }
 
-const installSettings = async () => {
-    const settingsPath = join(location.claudeDir, 'settings.json')
+const installSettings = async ({ claudeDir, hookCommandBase }: InstallContext) => {
+    const settingsPath = join(claudeDir, 'settings.json')
     const templateText = (await Bun.file(join(ASSETS_DIR, 'settings.json')).text()).replaceAll(TEMPLATE_HOOK_BASE, hookCommandBase)
     const template = parseJsonObject(templateText, 'settings.json 템플릿')
     const currentText = await readTextIfExists(settingsPath)
@@ -256,13 +298,41 @@ const installSettings = async () => {
         log('settings: 이미 최신')
         return
     }
-    await mkdir(location.claudeDir, { recursive: true })
+    await mkdir(claudeDir, { recursive: true })
     await backupFile(settingsPath, options)
     await Bun.write(settingsPath, nextText)
     log(`settings: ${settingsPath}`)
 }
 
-log(`위치: ${location.isGlobal ? 'global' : 'project'} (${location.claudeDir})`)
+const install = async (location: Location) => {
+    const context = createContext(location)
+    log(`위치: ${location.isGlobal ? 'global' : 'project'} (${context.claudeDir})`)
+    if (items.includes('rules')) await installRules(context)
+    if (items.includes('hooks')) await installHooks(context)
+    if (items.includes('commands')) await installCommands(context)
+    if (items.includes('agents')) {
+        await copyRenderedFiles({
+            sourceDir: join(ASSETS_DIR, 'agents'),
+            targetDir: join(context.claudeDir, 'agents'),
+            extension: '.md',
+            label: 'agents',
+            options,
+            tokens: context.tokens,
+        })
+    }
+    if (items.includes('output-style')) {
+        await copyRenderedFiles({
+            sourceDir: join(ASSETS_DIR, 'output-styles'),
+            targetDir: join(context.claudeDir, 'output-styles'),
+            extension: '.md',
+            label: 'output-style',
+            options,
+        })
+    }
+    for (const item of DIRECTORY_ITEMS) if (items.includes(item)) await installDirectories(context, item)
+    if (items.includes('settings')) await installSettings(context)
+}
+
 log(`항목: ${items.join(', ')}`)
 if (options.isDryRun) log('dry-run: 파일을 수정하지 않습니다.')
 if (items.includes('settings') && !items.includes('hooks')) warn('settings 만 선택했습니다. hooks 항목이 없으면 hook 이 동작하지 않습니다.')
@@ -271,29 +341,6 @@ if (items.includes('mods') && !items.includes('skills'))
     warn('mods 만 선택했습니다. skills 항목이 없으면 opencode · agy 에이전트가 실행 스크립트를 찾지 못합니다.')
 if (items.includes('skills') && !items.includes('rules')) warn('skills 만 선택했습니다. rules 항목이 없으면 위임 실행이 규칙 폴더를 찾지 못합니다.')
 
-if (items.includes('rules')) await installRules()
-if (items.includes('hooks')) await installHooks()
-if (items.includes('commands')) await installCommands()
-if (items.includes('agents')) {
-    await copyRenderedFiles({
-        sourceDir: join(ASSETS_DIR, 'agents'),
-        targetDir: join(location.claudeDir, 'agents'),
-        extension: '.md',
-        label: 'agents',
-        options,
-        tokens,
-    })
-}
-if (items.includes('output-style')) {
-    await copyRenderedFiles({
-        sourceDir: join(ASSETS_DIR, 'output-styles'),
-        targetDir: join(location.claudeDir, 'output-styles'),
-        extension: '.md',
-        label: 'output-style',
-        options,
-    })
-}
-for (const item of DIRECTORY_ITEMS) if (items.includes(item)) await installDirectories(item)
-if (items.includes('settings')) await installSettings()
+for (const location of locations) await install(location)
 
 log(options.isDryRun ? 'dry-run 완료' : 'Claude Code 설치 완료. 새 세션에서 /context all 과 /hooks 로 확인하세요.')

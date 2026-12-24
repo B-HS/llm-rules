@@ -292,6 +292,40 @@ describe('Claude Code 설치기', () => {
         })
     })
 
+    test('홈 폴더의 Claude 프로필을 찾고, 입력을 받을 수 없으면 현재 프로필에 설치한다', async () => {
+        await withTempRoot(async (root) => {
+            const home = await createTarget(root, 'home')
+            const workDir = join(home, 'claude-work')
+            const personalDir = join(home, 'claude-personal')
+            await mkdir(join(home, 'some-project', '.claude'), { recursive: true })
+            await mkdir(join(personalDir, 'projects'), { recursive: true })
+            await writeFile(join(personalDir, 'settings.json'), '{}')
+            await mkdir(workDir, { recursive: true })
+            await writeFile(join(workDir, '.claude.json'), '{}')
+            const items = ['--rules', '--hooks', '--settings', '--skills', '--mods']
+            const env = { ...process.env, HOME: home, CLAUDE_CONFIG_DIR: personalDir }
+
+            const { stdout } = await runInstaller(CLAUDE_INSTALLER, ['--global', ...items], env)
+            expect(stdout).toContain('1) ~/.claude\n')
+            expect(stdout).toContain('2) ~/claude-personal (현재 프로필)')
+            expect(stdout).toContain('3) ~/claude-work\n')
+            expect(stdout).not.toContain('some-project')
+            expect(await listFiles(join(personalDir, 'rules', 'llm-rules'))).toEqual(CLAUDE_RULE_DOCS)
+            expect(await readFileText(join(personalDir, 'rules', 'llm-rules', 'core.md'))).toContain(`${personalDir}/rules/llm-rules/`)
+            expect(await readFileText(join(personalDir, 'settings.json'))).toContain(`${personalDir}/hooks/llm-rules/scan-secrets.sh`)
+            expect(await listFiles(workDir)).toEqual(['.claude.json'])
+            expect(await listFiles(home)).not.toContain('.claude')
+
+            await runInstaller(CLAUDE_INSTALLER, ['--profile', 'claude-work', ...items], env)
+            expect(await listFiles(join(workDir, 'rules', 'llm-rules'))).toEqual(CLAUDE_RULE_DOCS)
+            expect(await listFiles(home)).not.toContain('.claude')
+
+            await runInstaller(CLAUDE_INSTALLER, ['--all-profiles', ...items], env)
+            expect(await readFileText(join(home, '.claude', 'rules', 'llm-rules', 'core.md'))).toContain('~/.claude/rules/llm-rules/')
+            expect(await readFileText(join(home, '.claude', 'settings.json'))).toContain('$HOME/.claude/hooks/llm-rules/scan-secrets.sh')
+        })
+    })
+
     test('위임 스킬과 에이전트 mod 를 skills 폴더에 설치하고 이전 현황 창 mod 를 지운다', async () => {
         await withTempRoot(async (root) => {
             const target = await createTarget(root, 'claude-delegate')

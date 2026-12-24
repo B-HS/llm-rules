@@ -33,6 +33,7 @@ export const createArgs = (argv: string[]) => ({
         const index = argv.indexOf(name)
         return index === -1 ? undefined : argv[index + 1]
     },
+    getAll: (name: string) => argv.flatMap((value, index) => (argv[index - 1] === name ? [value] : [])),
 })
 
 export const createAsk = (shouldAcceptDefaults: boolean) => (question: string, fallback: string) => {
