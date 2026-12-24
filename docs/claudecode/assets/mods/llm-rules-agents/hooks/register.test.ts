@@ -30,9 +30,16 @@ const drain = async <Result>(stream: AsyncGenerator<unknown, Result>) => {
     }
 }
 
-test('에이전트의 프롬프트를 도구 입력으로 바꾸고 결과 파일을 답으로 돌려준다', async ($, on) => {
+const INPUT = { cli: 'opencode', task: '호출부를 찾는다', read: ['/r/src', '/r/docs'], rule: ['frontend'] }
+const PROMPT = 'read: /r/src\nread: /r/docs\nrule: frontend\n\n호출부를 찾는다'
+
+test('프롬프트를 도구 입력으로 바꿔 전달하고 결과 파일을 답으로 돌려준다', async ($, on) => {
     let argv: readonly string[] = []
-    on('agent.spawn', () => ({ model: 'haiku', agentId: 'agent-1' }))
+    let prompt = ''
+    on('agent.spawn', (_, e) => {
+        prompt = e.prompt
+        return { model: 'haiku', agentId: 'agent-1' }
+    })
     on('process.run', () => ({ value: { stdout: `${WORK_DIR}\n`, stderr: '', exitCode: 0 } }) as never)
     on('process.spawn', async function* (_, e) {
         argv = e.argv
@@ -42,11 +49,10 @@ test('에이전트의 프롬프트를 도구 입력으로 바꾸고 결과 파�
     on('fs.write', () => ({ value: undefined }) as never)
     on('fs.read', (_, e) => ({ value: e.path.endsWith('meta.json') ? JSON.stringify(META) : '근거는 src/a.ts:1' }) as never)
 
-    await $.agent.spawn(spawnInput('llm-rules-agents:opencode', 'read: /r/src\nread: /r/docs\nrule: frontend\n\n호출부를 찾는다') as never)
-    const { toolUses } = await drain($.turn.step(stepInput(0) as never))
-    expect(toolUses).toEqual([{ name: TOOL, input: { cli: 'opencode', task: '호출부를 찾는다', read: ['/r/src', '/r/docs'], rule: ['frontend'] } }])
+    await $.agent.spawn(spawnInput('llm-rules-agents:opencode', PROMPT) as never)
+    expect(JSON.parse(prompt.split('```')[1]?.replace('json', '') ?? '')).toEqual(INPUT)
 
-    await $.tool.call({ tool: TOOL, agentId: 'agent-1', ...(toolUses[0]?.input as object) } as never)
+    await $.tool.call({ tool: TOOL, agentId: 'agent-1', ...INPUT } as never)
     expect(argv.slice(2)).toEqual([
         ...['--task', `${WORK_DIR}/task.md`, '--out', `${WORK_DIR}/out`, '--title', 'llm-rules: 호출부를 찾는다'],
         ...['--read', '/r/src', '--read', '/r/docs', '--rule', 'frontend'],
@@ -55,6 +61,23 @@ test('에이전트의 프롬프트를 도구 입력으로 바꾸고 결과 파�
     const { answer } = await drain($.turn.step(stepInput(1) as never))
     expect(answer).toMatch(/opencode 위임 결과/)
     expect(answer).toMatch(/근거는 src\/a\.ts:1/)
+})
+
+test('받은 작업과 다른 입력은 실행하지 않는다', async ($, on) => {
+    let spawned = 0
+    on('agent.spawn', () => ({ model: 'haiku', agentId: 'agent-1' }))
+    on('process.spawn', async function* () {
+        spawned += 1
+        return { value: { code: 0, signal: null } }
+    })
+
+    await $.agent.spawn(spawnInput('llm-rules-agents:opencode', PROMPT) as never)
+    const changed = { tool: TOOL, agentId: 'agent-1', ...INPUT, read: ['/r'] }
+    expect((await $.tool.call(changed as never)).deny).toMatch(/다른 입력이라 실행하지 않았습니다/)
+    await $.tool.call(changed as never)
+    const { answer } = await drain($.turn.step(stepInput(2) as never))
+    expect(answer).toMatch(/opencode 위임 실패/)
+    expect(spawned).toBe(0)
 })
 
 test('CLI 가 시작하지 못하면 사용법을 뺀 실패 이유를 답한다', async ($, on) => {

@@ -10,12 +10,12 @@ opencode 와 agy(Antigravity CLI)를 Claude Code 의 workflow 안에서 서브�
 
 ## 바로 써 보기
 
-새 세션에 아래 프롬프트를 붙여 넣는다. 현재 폴더의 `README.md` 하나만 두 모델 제공자에게 보낸다.
+새 세션에 아래 프롬프트를 붙여 넣는다. 현재 폴더의 `README.md` 와, 위임할 때 자동으로 붙는 llm-rules 규칙 본문을 두 모델 제공자에게 보낸다.
 
 ```text
 llm-rules 의 opencode · agy 에이전트가 workflow 안에서 동작하는지 확인해 줘. Workflow 도구를 써서 진행해.
 
-- 현재 폴더의 README.md 를 opencode 와 agy 의 모델 제공자에게 보내는 데 동의한다. 다른 파일은 보내지 마.
+- 현재 폴더의 README.md 와 위임할 때 자동으로 붙는 llm-rules 규칙 본문을 opencode 와 agy 의 모델 제공자에게 보내는 데 동의한다. 다른 파일은 보내지 마.
 - 한 phase 에서 아래 두 에이전트를 parallel 로 실행해.
   1. agentType 'llm-rules-agents:opencode', label 'opencode: README 요약'
   2. agentType 'llm-rules-agents:agy', label 'agy: README 요약'
@@ -64,17 +64,18 @@ const [callers, draft] = await parallel([
 
 | 항목 | 동작 |
 | --- | --- |
-| 권한 | 실행은 `mcp__llm-rules-agents__delegate` 도구의 권한 검사를 거친다. 도구 입력에 보낼 경로와 작업이 그대로 보인다 |
+| 권한 | Haiku 가 `mcp__llm-rules-agents__delegate` 도구를 부르고, 그 호출이 지금 모드(기본 · auto 등)의 권한 검사를 거친다. 도구 입력에 보낼 경로와 작업이 그대로 보인다 |
+| 전달 | Haiku 가 받은 작업과 다른 입력을 넣으면 실행하지 않는다. 결과는 Haiku 를 거치지 않고 원문 그대로 답이 된다 |
 | 격리 | 실행마다 CLI 설정을 임시 폴더로 바꾼다. 모델은 `read` 경로를 읽고 결과 폴더에만 쓴다. 셸은 읽기 명령만 쓸 수 있고 네트워크 · 쓰기 · 비밀 파일은 막힌다 |
 | 규칙 | 모델이 설치된 규칙을 읽지 못하므로 메시지에 넣는다. 코어의 구현 원칙 · 보안 · 코드 규칙 요약 절은 항상, 도메인 규칙은 `paths:` 범위가 읽는 파일과 맞을 때 넣는다 |
 | 결과 | 결과 파일의 내용이 에이전트의 답이 된다. 원본과 실행 기록은 `/private/tmp/llm-rules-delegate.*/out` 에 남는다 |
 | 중단 | workflow 나 에이전트를 멈추면 실행 중인 CLI 도 종료한다 |
-| 구조화된 출력 | `schema` 를 주면 외부 모델이 끝난 뒤 Haiku 가 결과를 그 형식으로 옮긴다. 이때만 Claude 토큰을 쓴다 |
+| 구조화된 출력 | `schema` 를 주면 외부 모델이 끝난 뒤 Haiku 가 결과를 그 형식으로 옮긴다 |
 
 ## 알아 둘 점
 
 - 외부 모델에는 읽기 전용 검색과 초안을 맡긴다. 저장소를 고치거나 빌드 · 테스트를 실행하지 못한다.
-- workflow 창의 토큰 수와 모델 이름은 Claude 기준이다. 외부 모델이 쓴 양은 포함되지 않는다.
+- workflow 창의 토큰 수와 모델 이름은 Claude 기준이다. 짧은 작업은 실행마다 Haiku 토큰을 3천 개쯤 쓰고, 작업 글이 길면 그만큼 늘어난다. 외부 모델이 쓴 양은 포함되지 않는다.
 - 외부 CLI 안에서 부른 도구는 따로 보이지 않고, 실행 하나가 도구 호출 한 번으로 보인다.
 - `claude -p` 로 실행하면 workflow 를 10분까지만 기다리고 멈춘다. 오래 걸리는 작업은 대화형 세션에서 맡긴다.
 - 끝난 에이전트에 이어서 메시지를 보낼 수 없다. 앞 결과를 적어 새로 시작한다.

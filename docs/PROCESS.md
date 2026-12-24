@@ -18,6 +18,7 @@
 - [x] 7. 검증 — 실제 opencode(8초) · agy(49초) 를 workflow 에서 병렬 실행해 성공. 나머지는 `docs/quality-assurance/2026-12-24-workflow-agents-and-profiles.md`
 - [x] 8. 기록 — 결정은 `docs/acknowledge/2026-12-24-workflow-agents-and-profiles.md`
 - [x] 9. 설치 위치 질문 수정 — 빈 입력이 기본 프로필로 처리되던 문제를 고침. `docs/bug/2026-12-24-install-profile-default.md`
+- [x] 10. auto 모드 실패 수정 — 도구 호출을 Haiku 의 실제 요청으로 바꿔 권한 판정을 받게 함. `docs/bug/2026-12-24-delegate-auto-mode.md`
 
 ---
 

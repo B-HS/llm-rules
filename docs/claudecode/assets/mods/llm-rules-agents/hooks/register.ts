@@ -1,7 +1,7 @@
 import type { EngineInterface, Register } from 'claude-code'
 
 type Cli = 'opencode' | 'agy'
-type Delegate = { cli: Cli; prompt: string }
+type Delegate = { cli: Cli; input: Record<string, unknown>; mismatches: number; hasAnswered: boolean }
 type RunReport = { result: string; deny?: undefined } | { deny: string; result?: undefined }
 
 const CLIS: Cli[] = ['opencode', 'agy']
@@ -19,6 +19,7 @@ const LOG_TAIL_CHARS = 4000
 const USAGE_MARK = '\n\n사용법:'
 const MAX_RESULT_CHARS = 60_000
 const MAX_LISTED_CHANGES = 5
+const MAX_INPUT_MISMATCHES = 2
 
 const TOOL_DESCRIPTION = [
     '외부 모델 CLI(opencode 또는 agy)에 읽기 전용 검색이나 문서 · 코드 초안을 맡기고 결과 파일의 내용을 돌려받는다.',
@@ -65,14 +66,23 @@ const agentDescription = (cli: Cli) =>
 
 const agentPrompt = (cli: Cli) =>
     [
-        `너는 작업을 외부 CLI ${cli} 에 전달하고 결과를 돌려주는 연결 에이전트다. 작업을 직접 수행하지 않는다.`,
+        `너는 작업을 외부 CLI ${cli} 에 전달하는 연결 에이전트다. 작업을 직접 수행하거나 판단하지 않는다.`,
         '',
-        `- 대화에 ${TOOL} 의 결과가 없으면 그 도구를 한 번 부른다. cli 는 "${cli}" 다. 받은 프롬프트의 앞머리에 있는 read · rule · model · variant · effort · timeout-min 줄은 같은 이름의 인자로 옮기고, 나머지는 고치지 않고 task 에 넣는다.`,
-        '- 도구 결과를 요약하거나 고치지 않고 그대로 답한다.',
+        `- 가장 먼저 ${TOOL} 을 한 번 부른다. 입력은 프롬프트에 있는 JSON 을 글자 하나 고치지 않고 그대로 쓴다.`,
+        '- 입력이 다르다는 오류를 받으면 JSON 을 다시 그대로 옮겨 한 번 더 부른다.',
         '- 구조화된 출력을 요청받으면 도구 결과에 있는 값만 옮긴다. 위임이 실패했으면 실패했다고 적고 값을 지어내지 않는다.',
     ].join('\n')
 
-const parsePrompt = ({ cli, prompt }: Delegate) => {
+const requestPrompt = (input: Record<string, unknown>) =>
+    [`아래 JSON 을 그대로 입력으로 넣어 ${TOOL} 을 부른다.`, '', '```json', JSON.stringify(input, null, 2), '```'].join('\n')
+
+const isSameInput = (expected: Record<string, unknown>, actual: Record<string, unknown>) =>
+    Object.keys(INPUT_SCHEMA.properties).every((key) => {
+        const [left, right] = [expected[key], actual[key]].map((value) => (typeof value === 'string' ? value.trim() : (value ?? [])))
+        return JSON.stringify(left) === JSON.stringify(right)
+    })
+
+const parsePrompt = (cli: Cli, prompt: string): Record<string, unknown> => {
     const lines = prompt.trim().split('\n')
     const firstTaskLine = lines.findIndex((line) => !HEADER_PATTERN.test(line))
     const headerEnd = firstTaskLine === -1 ? lines.length : firstTaskLine
@@ -188,8 +198,9 @@ export const register: Register = (on) => {
         const cli = CLIS.find((candidate) => e.subagentType === `${PLUGIN}:${candidate}`)
         if (!cli) return next(e)
         if (e.resume) return { deny: `${cli} 에이전트는 이어서 실행할 수 없습니다. 앞 결과를 작업에 적어 새로 시작합니다.` }
-        const spawning = next(e).then((started) => {
-            if (started.agentId !== undefined) delegates.set(started.agentId, { cli, prompt: e.prompt })
+        const input = parsePrompt(cli, e.prompt)
+        const spawning = next({ ...e, prompt: requestPrompt(input) }).then((started) => {
+            if (started.agentId !== undefined) delegates.set(started.agentId, { cli, input, mismatches: 0, hasAnswered: false })
             return started
         })
         startingSpawns.add(spawning)
@@ -204,25 +215,26 @@ export const register: Register = (on) => {
         if (e.agentId === undefined) return yield* next(e)
         await Promise.allSettled(startingSpawns)
         const delegate = delegates.get(e.agentId)
-        if (!delegate || e.index > 1) return yield* next(e)
+        const answer = outcomes.get(e.agentId)
+        if (!delegate || delegate.hasAnswered || answer === undefined) return yield* next(e)
         const { turnId, index } = e
-        if (index === 0) {
-            const input = parsePrompt(delegate)
-            yield { kind: 'tool', index: 0, id: `toolu_delegate_${turnId}`, name: TOOL }
-            yield { kind: 'input', index: 0, json: JSON.stringify(input) }
-            yield { kind: 'stop', stopReason: 'tool_use', usage: null }
-            return { turnId, index, answer: '', toolUses: [{ name: TOOL, input }], stopReason: 'tool_use', usage: null }
-        }
-        const answer = outcomes.get(e.agentId) ?? `[${delegate.cli} 위임 실패] 도구 결과를 받지 못했습니다.`
+        delegates.set(e.agentId, { ...delegate, hasAnswered: true })
         yield { kind: 'text', index: 0, text: answer }
         yield { kind: 'stop', stopReason: 'end_turn', usage: null }
         return { turnId, index, answer, toolUses: [], stopReason: 'end_turn', usage: null }
     })
 
     on('tool.call', { tool: 'mcp__llm-rules-agents__delegate' }, async ($, e, next) => {
-        const ran = await next(e)
         const delegate = e.agentId === undefined ? undefined : delegates.get(e.agentId)
-        if (e.agentId === undefined || !delegate) return ran
+        if (e.agentId === undefined || !delegate) return next(e)
+        if (!isSameInput(delegate.input, { ...e })) {
+            const mismatches = delegate.mismatches + 1
+            delegates.set(e.agentId, { ...delegate, mismatches })
+            const deny = '받은 작업과 다른 입력이라 실행하지 않았습니다. 프롬프트의 JSON 을 그대로 넣습니다.'
+            if (mismatches >= MAX_INPUT_MISMATCHES) outcomes.set(e.agentId, `[${delegate.cli} 위임 실패] ${deny}`)
+            return { deny }
+        }
+        const ran = await next(e)
         const text = ran.deny ?? ran.text ?? String(ran.result)
         const isFailed = ran.deny !== undefined || ran.isError === true
         outcomes.set(e.agentId, isFailed ? `[${delegate.cli} 위임 실패] ${text}` : text)
