@@ -84,7 +84,7 @@ const [callers, draft] = await parallel([
 
 | 증상 | 확인할 것 |
 | --- | --- |
-| 에이전트 이름을 찾지 못한다 | 새 세션인지, 지금 프로필에 `mods` 가 설치됐는지 확인한다. `claude plugin list` 에 `llm-rules-agents` 가 보여야 한다 |
+| 에이전트 이름을 찾지 못한다 | 새 세션인지, 지금 프로필에 `mods` 가 설치됐는지 확인한다. `claude plugin list` 에 `llm-rules-agents` 가 보여야 한다. `--project` 로 설치했다면 그 폴더의 신뢰를 승인한 뒤 `/reload-plugins` 를 실행한다 |
 | `위임 실패` 와 함께 경로 오류가 나온다 | `read` 가 절대 경로인지, 홈 폴더 전체나 비밀 파일을 가리키지 않는지 확인한다 |
 | CLI 가 실패한다 | 답에 적힌 실행 기록 폴더의 `stderr.log` 를 본다. 로그인은 `opencode auth login` 이나 `agy` 실행으로 확인한다 |
 | 설정이 맞는지 모델 없이 보고 싶다 | `bun ~/.claude/skills/llm-rules-delegate/scripts/opencode.ts --check-config --out <빈 폴더> --read <경로>`. agy 는 `scripts/agy.ts` 다 |
