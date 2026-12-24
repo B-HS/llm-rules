@@ -49,7 +49,7 @@ if [ ! -f "$INSTALLER" ]; then
 fi
 
 echo "llm-rules $EDITION 에디션 설치 ($REPO $VERSION)"
-if [ -r /dev/tty ]; then
+if { : </dev/tty; } 2>/dev/null; then
     bun run "$INSTALLER" "$@" </dev/tty
 else
     bun run "$INSTALLER" "$@"
