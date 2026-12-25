@@ -1,10 +1,11 @@
+import { readFileSync } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
-import { extname, isAbsolute, join } from 'node:path'
+import { extname, join, resolve } from 'node:path'
 
 type TextPart = { type: 'text'; text: string }
 type Registration = { dispose: () => Promise<void> | void }
-type ToolBeforeEvent = { tool: string; input: unknown }
-type ToolAfterEvent = { tool: string; input: unknown; status: 'completed' | 'error'; result?: Record<string, unknown> }
+type ToolBeforeEvent = { id: string; messageID: string; tool: string; input: unknown }
+type ToolAfterEvent = ToolBeforeEvent & { status: 'completed' | 'error'; result?: Record<string, unknown> }
 type ToolHooks = { 'execute.before': ToolBeforeEvent; 'execute.after': ToolAfterEvent }
 type ContextEvent = { system: TextPart[] }
 type PluginContext = {
@@ -12,16 +13,25 @@ type PluginContext = {
     tool: { hook: <Name extends keyof ToolHooks>(name: Name, callback: (event: ToolHooks[Name]) => Promise<void> | void) => Promise<Registration> }
     session: { hook: (name: 'context', callback: (event: ContextEvent) => Promise<void> | void) => Promise<Registration> }
 }
-type LintRule = { level: 'required' | 'advisory'; message: string; matches: (path: string, content: string) => boolean }
+type FileEdit = { path: string; written: string; previous: string }
+type LintTarget = { path: string; added: string; content: string }
+type LintRule = { level: 'required' | 'advisory'; message: string; matches: (target: LintTarget) => boolean }
 
 const EDIT_TOOLS = new Set(['edit', 'write', 'patch'])
 const PATH_KEYS = ['filePath', 'path', 'file_path', 'file']
+const PREVIOUS_TEXT_KEY = 'oldString'
 const CODE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mts', '.cts'])
 const DOCUMENT_EXTENSIONS = new Set(['.md', '.mdx', '.txt'])
 const MAX_PENDING_PROCESS_ITEMS = 4
 const PROCESS_RELATIVE_PATH = 'docs/PROCESS.md'
 const BACKEND_PATH_PATTERN = /(^|\/)(service|route|compose|dto|server)\//
+const ENV_MODULE_PATTERN = /\/lib\/env\.ts$/
+const DATABASE_MODULE_PATTERN = /\/db\/index\.ts$/
+const TOOL_CONFIG_PATTERN = /\.config\.[cm]?[jt]s$/
 const DEFAULT_EXPORT_ALLOWED_PATH_PATTERN = /(page\.tsx|layout\.tsx|route\.ts)$|(^|\/)(app|pages)\//
+const PATCH_SECTION_PATTERN = /^(?=\*\*\* (?:Add|Update|Delete) File: )/m
+const PATCH_TARGET_PATTERN = /^\*\*\* (?:Add|Update) File: (.+)$/m
+const PATCH_MOVE_PATTERN = /^\*\*\* Move to: (.+)$/m
 
 const SECRET_PATTERNS = [
     { label: 'AWS Access Key', pattern: /AKIA[0-9A-Z]{16}/ },
@@ -31,46 +41,49 @@ const SECRET_PATTERNS = [
     { label: 'Slack token', pattern: /xox[baprs]-[A-Za-z0-9-]{10,}/ },
 ]
 
+const isServerCode = (path: string) => BACKEND_PATH_PATTERN.test(path) && !ENV_MODULE_PATTERN.test(path) && !TOOL_CONFIG_PATTERN.test(path)
+
 const LINT_RULES: LintRule[] = [
     {
         level: 'required',
         message: 'useCallback · useMemo 를 쓰지 않고 React Compiler 에 맡깁니다 (frontend.md §4)',
-        matches: (_path, content) => /\buse(Callback|Memo)\(/.test(content),
+        matches: ({ added }) => /\buse(Callback|Memo)\(/.test(added),
     },
     {
         level: 'required',
         message: "throw new Error 대신 createAppError('CODE') 를 씁니다 (backend.md §6.1)",
-        matches: (path, content) => BACKEND_PATH_PATTERN.test(path) && /throw\s+new\s+Error\(/.test(content),
+        matches: ({ path, added }) => isServerCode(path) && /throw\s+new\s+Error\(/.test(added),
     },
     {
         level: 'required',
         message: 'process.env 직접 접근 대신 getEnv() 를 씁니다 (backend.md §14)',
-        matches: (path, content) => BACKEND_PATH_PATTERN.test(path) && /process\.env\./.test(content),
+        matches: ({ path, added }) => isServerCode(path) && !DATABASE_MODULE_PATTERN.test(path) && /process\.env\./.test(added),
     },
     {
         level: 'advisory',
         message: 'named export 가 기본입니다. default export 는 page · layout 만 (common.md §6)',
-        matches: (path, content) => /^\s*export default/m.test(content) && !DEFAULT_EXPORT_ALLOWED_PATH_PATTERN.test(path),
+        matches: ({ path, added }) =>
+            /^\s*export default/m.test(added) && !DEFAULT_EXPORT_ALLOWED_PATH_PATTERN.test(path) && !TOOL_CONFIG_PATTERN.test(path),
     },
     {
         level: 'advisory',
         message: 'function 키워드 대신 arrow function 을 씁니다 (common.md §3.1)',
-        matches: (_path, content) => /^\s*function\s|=\s*function\s*\(/m.test(content),
+        matches: ({ added }) => /^\s*function\s|=\s*function\s*\(/m.test(added),
     },
     {
         level: 'advisory',
         message: '코드 주석 대신 이름·구조·타입으로 설명하고 설명은 docs/ 에 남깁니다 (comments.md §1)',
-        matches: (_path, content) => /(^|[^:])\/\/[^/]|\/\*[^*]/m.test(content) && !/\/\*\*/.test(content),
+        matches: ({ added }) => /(^|[^:])\/\/[^/]|\/\*[^*]/m.test(added) && !/\/\*\*/.test(added),
     },
     {
         level: 'advisory',
         message: 'HACK · FIXME · @ts-ignore · eslint-disable 대신 근본 원인을 고칩니다',
-        matches: (_path, content) => /\b(HACK|FIXME|XXX|TODO)\b|@ts-ignore|eslint-disable/.test(content),
+        matches: ({ added }) => /\b(HACK|FIXME|XXX|TODO)\b|@ts-ignore|eslint-disable/.test(added),
     },
     {
         level: 'advisory',
         message: 'dangerouslySetInnerHTML 은 sanitize 를 거친 결과에만 씁니다 (security.md §4)',
-        matches: (_path, content) => /\bdangerouslySetInnerHTML\b/.test(content) && !/sanitize|DOMPurify/i.test(content),
+        matches: ({ added, content }) => /\bdangerouslySetInnerHTML\b/.test(added) && !/sanitize|DOMPurify/i.test(content),
     },
 ]
 
@@ -95,8 +108,56 @@ const findSecretLabel = (input: unknown) => {
     return SECRET_PATTERNS.find(({ pattern }) => texts.some((text) => pattern.test(text)))?.label
 }
 
-const buildLintFeedback = (path: string, content: string) => {
-    const matched = LINT_RULES.filter((rule) => rule.matches(path, content))
+const pickPatchLines = (section: string, marker: string) =>
+    section
+        .split('\n')
+        .filter((line) => line.startsWith(marker))
+        .map((line) => line.slice(marker.length))
+        .join('\n')
+
+const parsePatch = (patchText: string): FileEdit[] =>
+    patchText.split(PATCH_SECTION_PATTERN).flatMap((section) => {
+        const path = (PATCH_MOVE_PATTERN.exec(section) ?? PATCH_TARGET_PATTERN.exec(section))?.[1].trim()
+        return path ? [{ path, written: pickPatchLines(section, '+'), previous: pickPatchLines(section, '-') }] : []
+    })
+
+const getFileEdits = (input: unknown): FileEdit[] => {
+    if (!isRecord(input)) return []
+    if (typeof input.patchText === 'string') return parsePatch(input.patchText)
+    const path = getTargetPath(input)
+    if (!path) return []
+    const written = Object.entries(input)
+        .filter(([key]) => key !== PREVIOUS_TEXT_KEY && !PATH_KEYS.includes(key))
+        .flatMap(([, value]) => collectStrings(value))
+        .join('\n')
+    return [{ path, written, previous: collectStrings(input[PREVIOUS_TEXT_KEY]).join('\n') }]
+}
+
+const getAddedText = ({ written, previous }: FileEdit, replacedContent: string) => {
+    const previousLines = new Set([...previous.split('\n'), ...replacedContent.split('\n')].map((line) => line.trim()))
+    return written
+        .split('\n')
+        .filter((line) => !previousLines.has(line.trim()))
+        .join('\n')
+}
+
+const getCallKey = ({ messageID, id }: ToolBeforeEvent) => `${messageID}:${id}`
+
+const readReplacedContent = (path: string) => {
+    try {
+        return readFileSync(path, 'utf8')
+    } catch {
+        return ''
+    }
+}
+
+const appendFeedback = (content: unknown, feedback: string) => {
+    if (typeof content === 'string') return `${content}\n\n${feedback}`
+    return [...(Array.isArray(content) ? content : []), { type: 'text', text: feedback }]
+}
+
+const buildLintFeedback = (target: LintTarget) => {
+    const matched = LINT_RULES.filter((rule) => rule.matches(target))
     const required = matched.filter((rule) => rule.level === 'required').map((rule) => rule.message)
     const advisory = matched.filter((rule) => rule.level === 'advisory').map((rule) => rule.message)
     return [
@@ -138,27 +199,37 @@ const readActiveProcess = async (directory: string) => {
 export default {
     id: 'llm-rules',
     setup: async (ctx: PluginContext) => {
+        const replacedContents = new Map<string, string>()
         const registrations = await Promise.all([
             ctx.tool.hook('execute.before', (event) => {
                 if (!EDIT_TOOLS.has(event.tool)) return
                 const targetPath = getTargetPath(event.input)
                 if (targetPath && DOCUMENT_EXTENSIONS.has(extname(targetPath))) return
                 const secretLabel = findSecretLabel(event.input)
-                if (!secretLabel) return
-                throw new Error(
-                    `[llm-rules] 차단: 작성하려는 내용에 시크릿으로 보이는 값이 있습니다 (${secretLabel}). 시크릿은 코드에 넣지 말고 .env 와 getEnv() 로 분리하세요.`,
-                )
+                if (secretLabel)
+                    throw new Error(
+                        `[llm-rules] 차단: 작성하려는 내용에 시크릿으로 보이는 값이 있습니다 (${secretLabel}). 시크릿은 코드에 넣지 말고 .env 와 getEnv() 로 분리하세요.`,
+                    )
+                if (event.tool === 'write' && targetPath && CODE_EXTENSIONS.has(extname(targetPath)))
+                    replacedContents.set(getCallKey(event), readReplacedContent(resolve(ctx.location.directory, targetPath)))
             }),
             ctx.tool.hook('execute.after', async (event) => {
-                if (event.status !== 'completed' || !EDIT_TOOLS.has(event.tool)) return
-                const targetPath = getTargetPath(event.input)
-                if (!targetPath || !CODE_EXTENSIONS.has(extname(targetPath))) return
-                const absolutePath = isAbsolute(targetPath) ? targetPath : join(ctx.location.directory, targetPath)
-                const content = await readFile(absolutePath, 'utf8').catch(() => undefined)
-                if (content === undefined) return
-                const feedback = buildLintFeedback(absolutePath, content)
-                if (!feedback || !event.result || typeof event.result.content !== 'string') return
-                event.result = { ...event.result, content: `${event.result.content}\n\n${feedback}` }
+                const callKey = getCallKey(event)
+                const replacedContent = replacedContents.get(callKey) ?? ''
+                replacedContents.delete(callKey)
+                if (event.status !== 'completed' || !event.result || !EDIT_TOOLS.has(event.tool)) return
+                const edits = getFileEdits(event.input).filter(({ path }) => CODE_EXTENSIONS.has(extname(path)))
+                const feedbacks = await Promise.all(
+                    edits.map(async (edit) => {
+                        const path = resolve(ctx.location.directory, edit.path)
+                        const content = await readFile(path, 'utf8').catch(() => undefined)
+                        if (content === undefined) return ''
+                        const feedback = buildLintFeedback({ path, added: getAddedText(edit, replacedContent), content })
+                        return feedback ? `${edit.path}\n${feedback}` : ''
+                    }),
+                )
+                const feedback = feedbacks.filter(Boolean).join('\n')
+                if (feedback) event.result = { ...event.result, content: appendFeedback(event.result.content, feedback) }
             }),
             ctx.session.hook('context', async (event) => {
                 const excerpt = await readActiveProcess(ctx.location.directory)

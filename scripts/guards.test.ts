@@ -1,6 +1,6 @@
 import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { describe, expect, test } from 'bun:test'
 import openCodePlugin from '../docs/opencode/assets/plugin/index.ts'
 import piExtension from '../docs/pi/assets/extensions/llm-rules.ts'
@@ -63,15 +63,45 @@ describe('OpenCode 플러그인', () => {
         })
     })
 
-    test('편집한 코드의 컨벤션 위반을 도구 결과에 덧붙인다', async () => {
+    test('편집이 새로 넣은 위반만 도구 결과에 덧붙인다', async () => {
         await withTempDir(async (directory) => {
             await mkdir(join(directory, 'src'), { recursive: true })
             await writeFile(join(directory, 'src', 'sample.tsx'), MEMO_COMPONENT)
             const { getHandler } = await setupOpenCodePlugin(directory)
-            const event = { tool: 'edit', input: { filePath: 'src/sample.tsx' }, status: 'completed', result: { content: 'ok' } }
-            await getHandler('execute.after')(event)
-            expect(event.result.content).toContain('[llm-rules] 수정이 필요합니다')
-            expect(event.result.content).toContain('React Compiler')
+            const run = async (tool: string, input: Record<string, unknown>) => {
+                const event = { id: tool, tool, input, status: 'completed', result: { content: [{ type: 'text', text: 'ok' }] } }
+                getHandler('execute.before')(event)
+                await getHandler('execute.after')(event)
+                return event.result.content.map(({ text }) => text).join('\n')
+            }
+            const memoLine = MEMO_COMPONENT.split('\n')[1]
+            const patchText = ['*** Begin Patch', '*** Update File: src/old.tsx', '*** Move to: src/sample.tsx', '@@', `+${memoLine}`, '*** End Patch'].join('\n')
+
+            expect(await run('edit', { path: 'src/sample.tsx', oldString: 'a', newString: memoLine })).toContain('React Compiler')
+            expect(await run('patch', { patchText })).toContain('React Compiler')
+            expect(await run('write', { path: 'src/sample.tsx', content: MEMO_COMPONENT })).toBe('ok')
+            expect(await run('write', { path: 'src/sample.tsx', content: MEMO_COMPONENT.replaceAll('\n', '\r\n') })).toBe('ok')
+            expect(await run('edit', { path: 'src/sample.tsx', oldString: memoLine, newString: `${memoLine}\n    const next = 1` })).toBe('ok')
+            expect(await run('edit', { path: 'src/sample.tsx', oldString: memoLine, newString: `    if (isReady) {\n    ${memoLine}\n    }` })).toBe('ok')
+        })
+    })
+
+    test('문서 예시와 도구 설정 파일을 위반으로 지적하지 않는다', async () => {
+        await withTempDir(async (directory) => {
+            const files = {
+                'server/lib/env.ts': 'throw new Error(process.env.NODE_ENV)',
+                'server/db/index.ts': 'const uri = process.env.DATABASE_URL',
+                'vite.config.ts': 'export default {}',
+            }
+            const { getHandler } = await setupOpenCodePlugin(directory)
+            for (const [path, content] of Object.entries(files)) {
+                await mkdir(dirname(join(directory, path)), { recursive: true })
+                const event = { id: path, tool: 'write', input: { path, content }, status: 'completed', result: { content: [{ type: 'text', text: 'ok' }] } }
+                getHandler('execute.before')(event)
+                await writeFile(join(directory, path), content)
+                await getHandler('execute.after')(event)
+                expect(event.result.content).toEqual([{ type: 'text', text: 'ok' }])
+            }
         })
     })
 

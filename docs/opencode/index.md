@@ -43,7 +43,7 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/B-HS/llm-rules/main/inst
 | subagent 의 `git add` · `commit` · `push`, reviewer 의 편집 | agent 별 `permissions` deny ([Agents](https://opencode.ai/docs/agents/)) |
 | 코드에 쓰는 시크릿 패턴 | 플러그인 `execute.before` 가 도구 호출을 거부 |
 | 편집 후 포맷 | 내장 `formatter` ([Formatters](https://opencode.ai/docs/formatters/)) |
-| 컨벤션 lint | 플러그인 `execute.after` 가 도구 결과에 피드백을 덧붙임 |
+| 컨벤션 lint | 플러그인 `execute.after` 가 편집이 새로 넣은 줄의 위반을 도구 결과에 덧붙임 |
 
 ## 확인
 
