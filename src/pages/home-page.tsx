@@ -13,7 +13,7 @@ const EDITIONS = [
         name: 'Claude Code',
         route: '/claude-code',
         command: buildInstallCommand('claude-code'),
-        summary: '200줄 이하 코어와 경로 범위 규칙, output style, 커맨드, 서브에이전트, hook, settings, opencode · agy 에이전트를 설치합니다.',
+        summary: '200줄 이하 코어와 경로 범위 규칙, output style, 커맨드, workflow 에이전트, hook, settings, opencode · agy 에이전트를 설치합니다.',
     },
     {
         name: 'Codex',
@@ -40,7 +40,7 @@ const DELIVERY_LAYERS = [
     { label: '도메인 규칙', values: ['경로 범위 규칙', '조건부 참조 문서', '조건부 참조 문서', '조건부 참조 문서'] },
     { label: '반복 절차', values: ['Commands', 'Skills', 'Skills · Commands', 'Skills'] },
     { label: '응답 형식', values: ['Output Style', 'AGENTS.md', 'AGENTS.md', 'AGENTS.md'] },
-    { label: '위임', values: ['Subagents (요청 시)', 'Custom Agents (요청 시)', 'Subagents (요청 시)', '직접 수행'] },
+    { label: '위임', values: ['Workflow (요청 시)', 'Custom Agents (요청 시)', 'Subagents (요청 시)', '직접 수행'] },
     { label: '강제 계층', values: ['Hooks · Permissions', 'Hooks · Execpolicy', 'Permissions · Plugin', 'Extension'] },
 ]
 
@@ -128,7 +128,7 @@ export const HomePage: FC = () => (
                     opencode 와 agy 를 workflow 안에서 씁니다.
                 </h2>
                 <p className='mt-3 text-sm leading-6 text-muted-foreground'>
-                    Claude Code 에디션은 두 CLI 를 서브에이전트로 등록합니다. 읽기 전용 검색과 초안을 맡기고 결과를 Claude 가 이어받습니다.
+                    Claude Code 에디션은 두 CLI 를 workflow 에이전트로 등록합니다. 읽기 전용 검색과 초안을 맡기고 결과를 Claude 가 이어받습니다.
                 </p>
             </div>
             <div className='mt-8 grid gap-4 lg:grid-cols-2'>

@@ -36,6 +36,7 @@
             "Bash(yarn add:*)"
         ],
         "deny": [
+            "Agent",
             "Read(./.env)",
             "Read(./.env.*)",
             "Read(./**/.env)",

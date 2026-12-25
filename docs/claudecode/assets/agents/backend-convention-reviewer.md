@@ -1,6 +1,6 @@
 ---
 name: backend-convention-reviewer
-description: Hono.js 백엔드 코드의 계층 책임 분담(Route/Service/compose/ServiceDb)·의존성 주입·에러 체계·HOF·응답 헬퍼가 backend.md 컨벤션을 따르는지 의미 수준에서 리뷰할 때 사용한다. route/·service/·compose/·dto/·lib/ 변경이 포함된 PR 검토에 적합하다.
+description: Hono.js 백엔드 코드의 계층 책임 분담(Route/Service/compose/ServiceDb)·의존성 주입·에러 체계·HOF·응답 헬퍼가 backend.md 컨벤션을 따르는지 의미 수준에서 리뷰한다. route/·service/·compose/·dto/·lib/ 변경 검토에 맞다. workflow 스크립트의 agentType 으로만 쓴다.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 effort: high

@@ -1,6 +1,6 @@
 ---
 name: tanstack-query-reviewer
-description: TanStack Query(v5) 설계 판단이 필요할 때 사용한다. 쿼리 키 granularity(세분화/직렬화), invalidateQueries 무효화 범위의 과대/과소, staleTime·gcTime 설정, 조건부 enabled 게이팅의 적절성을 의미 단위로 검토해야 할 때 위임한다.
+description: TanStack Query(v5) 설계를 검토한다. 쿼리 키 granularity(세분화/직렬화), invalidateQueries 무효화 범위의 과대/과소, staleTime·gcTime 설정, 조건부 enabled 게이팅의 적절성을 의미 단위로 본다. workflow 스크립트의 agentType 으로만 쓴다.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 effort: high

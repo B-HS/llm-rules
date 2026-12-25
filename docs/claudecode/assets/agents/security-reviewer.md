@@ -1,6 +1,6 @@
 ---
 name: security-reviewer
-description: 보안 경계를 리뷰할 때 사용한다 — 입력 검증(Zod) 경계, 서버 인가 재확인, dangerouslySetInnerHTML sanitize, 시크릿·로그 노출, sink taint. scan-secrets 훅이 못 잡는 의미적 보안 위험에 집중한다.
+description: 보안 경계를 리뷰한다 — 입력 검증(Zod) 경계, 서버 인가 재확인, dangerouslySetInnerHTML sanitize, 시크릿·로그 노출, sink taint. scan-secrets 훅이 못 잡는 의미적 보안 위험에 집중한다. workflow 스크립트의 agentType 으로만 쓴다.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 effort: high

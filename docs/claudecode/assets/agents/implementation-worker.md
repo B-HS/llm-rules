@@ -1,6 +1,6 @@
 ---
 name: implementation-worker
-description: 범위와 파일 소유권이 명확한 구현 작업을 수행한다. 메인이 제공한 상세 작업 계약을 따르고, 지정된 파일만 수정·검증한 뒤 근거와 결과를 보고한다.
+description: 범위와 파일 소유권이 명확한 구현 작업을 수행한다. 메인이 제공한 상세 작업 계약을 따르고, 지정된 파일만 수정·검증한 뒤 근거와 결과를 보고한다. workflow 스크립트의 agentType 으로만 쓴다.
 tools: Read, Edit, Write, Glob, Grep, Bash
 model: sonnet
 effort: high

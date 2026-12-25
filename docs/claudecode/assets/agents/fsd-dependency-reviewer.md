@@ -1,6 +1,6 @@
 ---
 name: fsd-dependency-reviewer
-description: FSD 레이어 배치와 의존(참조) 방향의 의미적 적절성을 판단할 때 사용합니다. 단순 import 방향 위반뿐 아니라 "이 로직이 widget 에 있어야 하는지 feature 에 있어야 하는지", "비즈니스 로직이 features 로 새고 있는지", "widget 으로 끌어올려야 하는지" 같은 레이어 배치 판단이 필요할 때 위임합니다.
+description: FSD 레이어 배치와 의존(참조) 방향의 의미적 적절성을 판단한다. 단순 import 방향 위반뿐 아니라 "이 로직이 widget 에 있어야 하는지 feature 에 있어야 하는지", "비즈니스 로직이 features 로 새고 있는지", "widget 으로 끌어올려야 하는지" 같은 레이어 배치를 본다. workflow 스크립트의 agentType 으로만 쓴다.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 effort: high

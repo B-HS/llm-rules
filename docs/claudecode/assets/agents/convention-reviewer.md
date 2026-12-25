@@ -1,6 +1,6 @@
 ---
 name: convention-reviewer
-description: 공통/프론트 컨벤션의 "판단이 필요한" 항목(2회 이상일 때만 추상화, FC<Props> 패턴, 컴포넌트 본문 작성 순서, JSX inline vs 분리, hack 의심)을 사람이 코드 리뷰하듯 의미 기준으로 점검할 때 사용한다. lint hook 이 정규식으로 못 잡는 맥락 의존 위반(왜 이 추상화가 조기 추상화인지, 왜 이 분리가 불필요한지) 판단에 특화. common.md·frontend.md prose 가 SSOT.
+description: 공통/프론트 컨벤션의 "판단이 필요한" 항목(2회 이상일 때만 추상화, FC<Props> 패턴, 컴포넌트 본문 작성 순서, JSX inline vs 분리, hack 의심)을 사람이 코드 리뷰하듯 의미 기준으로 점검한다. lint hook 이 정규식으로 못 잡는 맥락 의존 위반(왜 이 추상화가 조기 추상화인지, 왜 이 분리가 불필요한지) 판단에 특화. common.md·frontend.md prose 가 SSOT. workflow 스크립트의 agentType 으로만 쓴다.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 effort: high

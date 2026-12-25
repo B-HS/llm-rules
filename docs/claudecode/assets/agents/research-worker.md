@@ -1,6 +1,6 @@
 ---
 name: research-worker
-description: 코드베이스와 공식 문서를 읽어 구현 전 사실·제약·선행 조건을 조사한다. 읽기 전용으로 근거와 불확실성을 분리해 보고한다.
+description: 코드베이스와 공식 문서를 읽어 구현 전 사실·제약·선행 조건을 조사한다. 읽기 전용으로 근거와 불확실성을 분리해 보고한다. workflow 스크립트의 agentType 으로만 쓴다.
 tools: Read, Glob, Grep
 model: sonnet
 effort: high

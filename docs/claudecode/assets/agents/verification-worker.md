@@ -1,6 +1,6 @@
 ---
 name: verification-worker
-description: 변경 위험에 비례한 최소 타입체크·포맷·테스트·실행 확인을 한 번 수행하고 실제 결과를 재사용한다. Git 변경은 하지 않는다.
+description: 변경 위험에 비례한 최소 타입체크·포맷·테스트·실행 확인을 한 번 수행하고 실제 결과를 재사용한다. Git 변경은 하지 않는다. workflow 스크립트의 agentType 으로만 쓴다.
 tools: Read, Edit, Write, Glob, Grep, Bash
 model: sonnet
 effort: high

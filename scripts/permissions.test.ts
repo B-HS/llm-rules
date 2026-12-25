@@ -61,6 +61,14 @@ describe('push 권한 규칙', () => {
     })
 })
 
+describe('서브에이전트 권한 규칙', () => {
+    test('Claude Code 는 Agent 도구를 거부하고 Workflow 도구는 막지 않는다', async () => {
+        const { deny } = (await readClaudeSettings()).permissions
+        expect(deny).toContain('Agent')
+        expect(deny.some((rule) => rule.startsWith('Workflow'))).toBe(false)
+    })
+})
+
 describe('환경 파일 권한 규칙', () => {
     test('Claude Code 의 .env.example 예외는 모든 .env 거부 규칙 뒤에 온다', async () => {
         const { deny } = (await readClaudeSettings()).permissions

@@ -1,10 +1,11 @@
 # opencode · agy 위임
 
-opencode 와 agy(Antigravity CLI)를 Claude Code 의 workflow 안에서 서브에이전트처럼 쓴다. 실행마다 workflow 창에 한 행이 생기고, 진행 시간과 결과를 다른 에이전트와 같은 자리에서 본다. 별도 현황 창은 없다.
+opencode 와 agy(Antigravity CLI)를 Claude Code 의 workflow 에이전트로 쓴다. 실행마다 workflow 창에 한 행이 생기고, 진행 시간과 결과를 다른 에이전트와 같은 자리에서 본다. 별도 현황 창은 없다.
 
 ## 준비
 
 - macOS(`/usr/bin/sandbox-exec`), Bun, 쓸 CLI(`opencode` 또는 `agy`)와 그 모델 제공자 로그인이 필요하다.
+- Workflow 도구가 켜져 있어야 한다. Pro 요금제는 `/config` 의 Dynamic workflows 에서 켠다. 켤 수 없으면 스킬 폴더의 스크립트를 직접 실행한다.
 - `rules` · `skills` · `mods` 항목을 함께 설치한다. mod 는 에이전트를 등록하고, 실제 실행은 스킬 폴더의 스크립트가 한다.
 - 설치한 뒤에는 새 세션을 연다. mod 는 세션을 시작할 때 불러온다.
 
@@ -33,7 +34,7 @@ workflow 창(`/workflows`)에 `opencode: README 요약` 과 `agy: README 요약`
 | `llm-rules-agents:opencode` | `opencode run` | `scripts/install-claude-code.ts` 의 opencode 슬러그 |
 | `llm-rules-agents:agy` | `agy -p` | `scripts/install-claude-code.ts` 의 agy 슬러그 |
 
-workflow 스크립트에서는 `agentType` 에, Agent 도구에서는 `subagent_type` 에 이름을 넣는다.
+workflow 스크립트의 `agentType` 에 이름을 넣는다. 에이전트가 하나여도 Workflow 도구로 실행한다. 설치되는 권한 규칙이 Agent 도구를 막기 때문이다.
 
 ```js
 const [callers, draft] = await parallel([

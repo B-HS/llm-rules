@@ -1,6 +1,6 @@
 ---
 name: type-utility-reviewer
-description: 손으로 적은 타입을 원본 유도(z.infer / ReturnType / Pick / Omit / $inferSelect 등)로 바꿀 수 있는지 검토할 때 사용합니다. 타입 선언을 새로 추가하거나 수정한 코드를 리뷰할 때, 수동 타입을 원본에서 derive 하는 안을 제시받고 싶을 때 위임하세요.
+description: 손으로 적은 타입을 원본 유도(z.infer / ReturnType / Pick / Omit / $inferSelect 등)로 바꿀 수 있는지 검토하고, 수동 타입을 원본에서 derive 하는 안을 제시한다. workflow 스크립트의 agentType 으로만 쓴다.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 effort: high

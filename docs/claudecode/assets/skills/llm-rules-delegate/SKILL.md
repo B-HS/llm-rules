@@ -1,6 +1,6 @@
 ---
 name: llm-rules-delegate
-description: 사용자가 opencode 나 agy(Antigravity CLI)에 코드 검색이나 문서 · 코드 초안을 맡기라고 요청했을 때 쓴다. workflow 나 Agent 도구에서 llm-rules-agents 에이전트로 부르거나 스크립트를 직접 실행한다. 외부 모델은 권한을 좁힌 설정과 macOS 샌드박스에서 돌고, 메인 세션이 결과를 검증한다.
+description: 사용자가 opencode 나 agy(Antigravity CLI)에 코드 검색이나 문서 · 코드 초안을 맡기라고 요청했을 때 쓴다. workflow 에서 llm-rules-agents 에이전트로 부르거나 스크립트를 직접 실행한다. 외부 모델은 권한을 좁힌 설정과 macOS 샌드박스에서 돌고, 메인 세션이 결과를 검증한다.
 ---
 
 # opencode · agy 위임
@@ -21,14 +21,14 @@ description: 사용자가 opencode 나 agy(Antigravity CLI)에 코드 검색이�
 
 ## 에이전트로 부르기
 
-`llm-rules-agents` mod 가 설치되어 있으면 에이전트 두 개를 쓸 수 있다. 실행은 workflow 창이나 에이전트 목록에 한 행으로 보이고, 결과 파일의 내용이 에이전트의 답으로 돌아온다. 병렬 실행이나 다른 에이전트와 섞은 작업은 이 방법을 쓴다.
+`llm-rules-agents` mod 가 설치되어 있으면 에이전트 두 개를 쓸 수 있다. 실행은 workflow 창에 한 행으로 보이고, 결과 파일의 내용이 에이전트의 답으로 돌아온다. 병렬 실행이나 다른 에이전트와 섞은 작업은 이 방법을 쓴다.
 
 | 에이전트 | CLI |
 | --- | --- |
 | `llm-rules-agents:opencode` | opencode |
 | `llm-rules-agents:agy` | agy |
 
-- workflow 스크립트에서는 `agent()` 의 `agentType` 에, Agent 도구에서는 `subagent_type` 에 이름을 넣는다. Workflow 도구는 사용자가 workflow 나 다중 에이전트 진행을 요청했을 때만 쓴다.
+- workflow 스크립트에서 `agent()` 의 `agentType` 에 이름을 넣는다. 맡길 일이 하나여도 Workflow 도구로 실행하고 Agent 도구는 쓰지 않는다. 사용자가 opencode · agy 에 맡기라고 한 요청이 Workflow 도구를 쓰는 데 대한 동의다.
 - 프롬프트 앞머리에 `키: 값` 줄을 두고 그 아래에 작업을 적는다. 키는 `read` · `rule`(여러 줄 가능), `model` · `variant`(opencode) · `effort`(agy) · `timeout-min` 이고 뜻은 아래 인자 표와 같다. `read` 는 절대 경로로 쓴다.
 
     ```js
@@ -70,7 +70,7 @@ agy 는 같은 절차로 `scripts/agy.ts` 를 쓴다. 다른 점은 아래와 �
 - `--variant` 대신 `--effort` 를 받는다.
 - 셸 명령은 agy 의 터미널 샌드박스(`--sandbox`)에서 돌고, 경로마다 적은 `read_file` 거부 규칙이 그 밖을 막는다.
 
-스크립트를 직접 실행하는 일은 메인 세션만 한다. 다른 서브에이전트에게는 `result/` 대조만 맡긴다. 전송에 대한 사용자 동의가 메인 세션의 대화에 있기 때문이다.
+스크립트를 직접 실행하는 일은 메인 세션만 한다. 다른 workflow 에이전트에게는 `result/` 대조만 맡긴다. 전송에 대한 사용자 동의가 메인 세션의 대화에 있기 때문이다.
 
 ## llm-rules 규칙 주입
 

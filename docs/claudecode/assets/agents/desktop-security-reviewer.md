@@ -1,6 +1,6 @@
 ---
 name: desktop-security-reviewer
-description: Electron/Tauri 데스크톱 셸의 preload 최소노출·IPC 타입계약을 리뷰할 때 사용한다. 렌더러에 네이티브 전권이 노출되는지, contextIsolation/nodeIntegration 설정, IPC EVENTS_TYPE 타입 계약의 일관성을 점검한다.
+description: Electron/Tauri 데스크톱 셸의 preload 최소노출·IPC 타입계약을 리뷰한다. 렌더러에 네이티브 전권이 노출되는지, contextIsolation/nodeIntegration 설정, IPC EVENTS_TYPE 타입 계약의 일관성을 점검한다. workflow 스크립트의 agentType 으로만 쓴다.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 effort: high

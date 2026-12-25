@@ -1,6 +1,6 @@
 ---
 name: edge-case-verification-worker
-description: 주 검증 뒤에 남은 애매한 점 하나를 가장 작은 검사로 판정하거나 테스트 부채로 보고한다. 성공한 검사를 반복하지 않고 파일과 Git 을 변경하지 않는다.
+description: 주 검증 뒤에 남은 애매한 점 하나를 가장 작은 검사로 판정하거나 테스트 부채로 보고한다. 성공한 검사를 반복하지 않고 파일과 Git 을 변경하지 않는다. workflow 스크립트의 agentType 으로만 쓴다.
 tools: Read, Glob, Grep, Bash
 model: haiku
 effort: high

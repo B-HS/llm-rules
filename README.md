@@ -36,7 +36,7 @@ Claude Code 를 회사 · 개인 계정처럼 여러 프로필(`CLAUDE_CONFIG_DI
 
 ## opencode · agy 를 workflow 에서 쓰기
 
-Claude Code 에디션은 opencode 와 agy(Antigravity CLI)를 서브에이전트로 등록합니다. 읽기 전용 검색과 초안을 맡기면 실행이 Claude 에이전트와 같은 workflow 창에 한 행씩 보이고, 결과가 에이전트의 답으로 돌아옵니다.
+Claude Code 에디션은 opencode 와 agy(Antigravity CLI)를 workflow 에이전트로 등록합니다. 읽기 전용 검색과 초안을 맡기면 실행이 Claude 에이전트와 같은 workflow 창에 한 행씩 보이고, 결과가 에이전트의 답으로 돌아옵니다.
 
 ```js
 const [callers, draft] = await parallel([
@@ -65,7 +65,7 @@ const [callers, draft] = await parallel([
 | 도메인 규칙 | 경로 범위 규칙 | 조건부 참조 문서 | 조건부 참조 문서 | 조건부 참조 문서 |
 | 반복 절차 | Commands | Skills | Skills · Commands | Skills |
 | 응답 형식 | Output Style | `AGENTS.md` | `AGENTS.md` | `AGENTS.md` |
-| 위임 | Subagents (요청 시) | Custom Agents (요청 시) | Subagents (요청 시) | 직접 수행 |
+| 위임 | Workflow (요청 시) | Custom Agents (요청 시) | Subagents (요청 시) | 직접 수행 |
 | 외부 모델 위임 | workflow 에이전트 (opencode · agy, 요청 시) | - | - | - |
 | 강제 계층 | Hooks · Permissions | Hooks · Execpolicy | Permissions · Plugin | Extension |
 
@@ -75,7 +75,7 @@ const [callers, draft] = await parallel([
 
 네 에디션이 공통으로 지키는 결과물 계약(응답 형식, 코드 규칙, `docs/` 기록, Git, 결정 지점, 검증)과 프로바이더별 점검 결과는 [점검 기록](./docs/acknowledge/2026-11-15-provider-optimization-audit.md)에 있습니다. 계약 항목이 에디션에서 빠지지 않았는지는 `scripts/rule-parity.test.ts` 가 검사합니다.
 
-- 다중 에이전트 workflow 는 사용자가 요청하거나 workflow 커맨드·Skill 을 호출했을 때만 씁니다.
+- 다중 에이전트 workflow 는 사용자가 요청하거나 workflow 커맨드·Skill 을 호출했을 때만 씁니다. Claude Code 에디션은 서브에이전트(Agent 도구)를 권한으로 막고 Workflow 도구만 씁니다.
 - 룰과 자산에는 모델 이름만 적습니다. Codex 의 실제 모델 슬러그는 `scripts/install-codex.ts`, Claude Code 의 opencode · agy 위임 모델 슬러그는 `scripts/install-claude-code.ts` 한 곳에서 관리합니다.
 
 ## 개발
