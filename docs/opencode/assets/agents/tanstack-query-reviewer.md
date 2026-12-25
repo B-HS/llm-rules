@@ -49,7 +49,7 @@ permissions:
 
 ### 5. 위치 / 네이밍 / queryOptions (query.md 3·4)
 
-- 훅이 `entities/<entity>.query.ts` 에 있고 최상단 `'use client'`, 요청은 `*.api.ts`/`clientFetch` 경유인가. 이름은 `use` + 동작 + Feature 인가.
+- 훅이 `entities/<entity>.query.ts` 에 있고, 그 파일에 `'use client'` 가 없는가(있으면 서버 프리페치가 팩토리를 부를 때 런타임 오류가 난다). 요청은 `*.api.ts`/`clientFetch` 경유인가. 이름은 `use` + 동작 + Feature 인가.
 - 조회 옵션이 **`queryOptions` 팩토리**(`<entity>QueryOptions`)로 정의되어 `useQuery`·프리페치(§6)·무효화가 재사용하는가. 같은 키/fn 정의가 여러 곳에 중복되면 위반.
 
 ### 6. 서버 상태의 경계 (frontend.md 6)
@@ -65,7 +65,7 @@ permissions:
 - **[무효화]** invalidateQueries 범위 과대/과소, setQueryData 남용
 - **[신선도]** staleTime/gcTime, gcTime<staleTime, hydration 키 불일치
 - **[게이팅]** enabled 누락/과잉/조건 불일치
-- **[위치·네이밍]** 파일 위치·'use client'·훅 네이밍
+- **[위치·네이밍]** 파일 위치·'use client' 오용·훅 네이밍
 - **[양호]** 명시적으로 잘 지켜진 부분(있으면 간단히)
 
 이슈가 없으면 "해당 영역 위반 없음"이라고만 적습니다. 자축 톤·이모지·확정 단언을 피하고 사실만 담백하게 보고합니다.

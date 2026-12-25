@@ -1,5 +1,5 @@
 ---
-description: TanStack Query 사용 규약(query.md) 점검 — inline queryKey·QUERY_KEY 중앙관리·setQueryData·use client·invalidateQueries 범위
+description: TanStack Query 사용 규약(query.md) 점검 — inline queryKey·QUERY_KEY 중앙관리·setQueryData·use client 오용·invalidateQueries 범위
 argument-hint: "[점검 대상 경로 (생략 시 전체)]"
 allowed-tools: Bash, Read, Grep, Glob
 ---
@@ -9,7 +9,7 @@ TanStack Query 사용 규약을 점검합니다. 기준 문서는 @{{RULES_DIR}}
 먼저 기준을 인지하세요. query.md 핵심:
 - 쿼리 키는 컴포넌트에 흩지 않고 `shared` 의 `QUERY_KEY` 상수 한 곳에서 도메인별로 중앙 관리한다. 키는 항상 배열이며 도메인 → 동작 → 파라미터 계층(`['post', 'list', params]`), 파라미터 객체는 직렬화하지 않고 그대로 넣는다(v5 결정적 해싱).
 - 조회 옵션은 `queryOptions` 팩토리(`<entity>QueryOptions`)로 한 번 정의하고 `useQuery`·프리페치·무효화가 재사용한다.
-- 쿼리 훅(`useQuery`/`useMutation`)은 `entities/<entity>.query.ts` 에 두고, 클라이언트에서 도므로 최상단에 `'use client'` 를 명시한다.
+- 쿼리 훅(`useQuery`/`useMutation`)은 `entities/<entity>.query.ts` 에 둔다. 이 파일에는 `'use client'` 를 붙이지 않는다(서버 프리페치가 `queryOptions` 팩토리를 부른다).
 - 캐시는 손으로 `setQueryData` 하기보다 무효화 후 재조회를 기본으로 한다(낙관적 업데이트는 꼭 필요한 곳만).
 - `onSuccess` 에서 관련 쿼리만 `invalidateQueries` 로 무효화한다(과도한 광역 무효화 지양).
 
@@ -29,9 +29,9 @@ TanStack Query 사용 규약을 점검합니다. 기준 문서는 @{{RULES_DIR}}
    - `rg -n "setQueryData|setQueriesData" --type ts --type tsx` 로 찾는다.
    - 사용처마다 "꼭 필요한 낙관적 업데이트"인지 판단한다. 단순 갱신을 `invalidateQueries` 대신 `setQueryData` 로 우회하면 위반 후보. 낙관적 업데이트(`onMutate` + rollback 동반)면 정상으로 분류하되 근거를 남긴다.
 
-4. entities/*.query.ts 의 use client 누락
-   - `rg --files -g "**/entities/**/*.query.ts"` (또는 `**/*.query.ts`) 로 파일을 모은 뒤, 각 파일 첫 줄에 `'use client'` 디렉티브가 있는지 확인.
-   - 누락된 파일을 전부 나열한다. (훅이 클라이언트에서 돌므로 필수)
+4. entities/*.query.ts 의 use client 오용
+   - `rg --files -g "**/entities/**/*.query.ts"` (또는 `**/*.query.ts`) 로 파일을 모은 뒤, 첫 줄에 `'use client'` 디렉티브가 있는 파일을 위반 후보로 나열한다. 서버 프리페치가 팩토리를 부를 때 런타임 오류가 난다.
+   - 서버 컴포넌트를 쓰는 프로젝트(Next.js App Router 등)에서는, 쿼리 훅을 쓰면서 자신에게도 상위 컴포넌트에도 `'use client'` 가 없는 컴포넌트를 누락 후보로 나열한다.
 
 5. invalidateQueries 범위
    - `rg -n "invalidateQueries" --type ts --type tsx` 로 찾는다.

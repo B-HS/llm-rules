@@ -15,20 +15,32 @@ paths:
 
 ## 1. Provider
 
-앱 최상위(`app`)에서 `QueryClient` 를 한 번 만들어 `QueryClientProvider` 로 감싼다.
+앱 최상위(`app`)에서 `QueryClient` 를 만들어 `QueryClientProvider` 로 감싼다.
 
 ```tsx
 'use client'
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { environmentManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { FC, PropsWithChildren } from 'react'
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } })
+const DEFAULT_STALE_TIME_MS = 60_000
 
-export const TanstackQueryProvider: FC<PropsWithChildren> = ({ children }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+const createQueryClient = () => new QueryClient({ defaultOptions: { queries: { staleTime: DEFAULT_STALE_TIME_MS } } })
+
+let browserQueryClient: QueryClient | undefined
+
+const getQueryClient = () => {
+    if (environmentManager.isServer()) return createQueryClient()
+    browserQueryClient ??= createQueryClient()
+    return browserQueryClient
+}
+
+export const TanstackQueryProvider: FC<PropsWithChildren> = ({ children }) => <QueryClientProvider client={getQueryClient()}>{children}</QueryClientProvider>
 ```
 
 - 기본 `staleTime` 은 **60초(`60_000`)로 명시**한다. (과도한 refetch 방지 — v5 표준 권장) 데이터 성격상 다른 값이 필요한 쿼리는 개별 `queryOptions` 에서 덮어쓴다.
-- 서버 프리페치(§6)를 쓰는 경우, 서버에서는 요청마다 새 `QueryClient` 를 만든다. (클라이언트 싱글톤과 혼용 금지)
+- **SSR 을 하는 프로젝트(Next.js 등)에서는 `QueryClient` 를 모듈 상수로 만들지 않는다.** 서버 프로세스의 모든 요청이 캐시를 공유해 한 사용자의 데이터가 다른 사용자의 화면에 나온다. 위처럼 서버에서는 호출마다 새로 만들고 브라우저에서만 하나를 재사용한다. SSR 이 없는 Vite · 데스크톱 앱은 모듈 상수로 충분하다.
+- `environmentManager` 는 v5.91.0 부터 있다. 그보다 낮은 버전은 같은 패키지의 `isServer` 를 쓴다.
 
 ---
 
@@ -59,7 +71,7 @@ export const QUERY_KEY = {
 
 ## 3. 위치 · 네이밍
 
-- 쿼리 훅(`useQuery`/`useMutation`)은 `entities` 데이터 레이어의 **`entities/<entity>.query.ts`** 에 둔다. ([fsd.md 4](./fsd.md#4-레이어별-파일--네이밍)) 클라이언트에서 도는 훅이므로 최상단에 `'use client'` 를 명시한다.
+- 쿼리 훅(`useQuery`/`useMutation`)은 `entities` 데이터 레이어의 **`entities/<entity>.query.ts`** 에 둔다. ([fsd.md 4](./fsd.md#4-레이어별-파일--네이밍)) 이 파일에는 `'use client'` 를 붙이지 않는다. 붙이면 §6 의 서버 컴포넌트가 `queryOptions` 팩토리를 부를 때 런타임 오류가 난다. 서버 컴포넌트를 쓰는 프로젝트에서는 `'use client'` 를 훅을 쓰는 컴포넌트에 명시한다.
 - 실제 API 요청은 `entities/<entity>.api.ts` 또는 **`clientFetch`** 헬퍼로 한다. ([frontend.md 7](./frontend.md#7-api-호출))
 - 훅 이름은 **`use` + 동작 + Feature**: `useGetPost`, `useCreatePost`, `useUpdatePost`, `useGetCommentList`, `useCreateComment`. ([common.md 4](./common.md#4-네이밍))
 
