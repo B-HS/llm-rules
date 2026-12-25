@@ -168,7 +168,10 @@ const installConfig = async () => {
         log('config: 이미 최신')
         return
     }
-    if (currentText && strippedText !== currentText) warn(`${configPath} 의 주석은 병합하면서 제거됩니다. 원본은 .bak 로 보존합니다.`)
+    if (currentText && strippedText !== currentText)
+        warn(
+            `${configPath} 의 주석은 병합하면서 제거됩니다. ${options.shouldBackup ? '직전 내용은 .bak(이미 있으면 .bak.prev)에 보존합니다.' : '--no-backup 이라 원본을 남기지 않습니다.'}`,
+        )
     await mkdir(location.configDir, { recursive: true })
     await backupFile(configPath, options)
     await Bun.write(configPath, nextText)

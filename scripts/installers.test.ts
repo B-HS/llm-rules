@@ -379,6 +379,28 @@ describe('Claude Code 설치기', () => {
     })
 })
 
+describe('백업', () => {
+    test('처음 백업을 덮어쓰지 않고 이름이 같은 사용자 에이전트도 백업한다', async () => {
+        await withTempRoot(async (root) => {
+            const target = await createTarget(root, 'claude-backup')
+            const agentPath = join(target, '.claude', 'agents', 'security-reviewer.md')
+            const install = async () => {
+                const { exitCode } = await runCommand([process.execPath, CLAUDE_INSTALLER, '--target', target, '--agents'])
+                expect(exitCode).toBe(0)
+            }
+            await mkdir(join(target, '.claude', 'agents'), { recursive: true })
+            await writeFile(agentPath, 'user agent')
+
+            await install()
+            expect(await readFileText(`${agentPath}.bak`)).toBe('user agent')
+            await writeFile(agentPath, 'edited after install')
+            await install()
+            expect(await readFileText(`${agentPath}.bak`)).toBe('user agent')
+            expect(await readFileText(`${agentPath}.bak.prev`)).toBe('edited after install')
+        })
+    })
+})
+
 describe('OpenCode 설치기', () => {
     test('심볼릭 링크를 실제 파일로 바꾸고 설정과 자산을 설치한다', async () => {
         await withTempRoot(async (root) => {

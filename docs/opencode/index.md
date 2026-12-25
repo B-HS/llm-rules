@@ -30,7 +30,7 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/B-HS/llm-rules/main/inst
 ## 설치기가 다루는 기존 상태
 
 - `AGENTS.md` 가 심볼릭 링크이면 링크 대상은 건드리지 않고 실제 파일로 교체한다. V2 는 `AGENTS.md` 만 읽고 `CLAUDE.md` 를 대신 읽지 않는다 ([Instructions](https://opencode.ai/docs/instructions/)).
-- `opencode.jsonc` 는 기존 값을 보존하고 없는 규칙만 더한다. OpenCode 는 나중에 맞은 규칙을 쓰므로 `permissions` 의 거부 규칙은 맨 뒤에, 승인 · 허용 규칙은 기존 거부 규칙보다 앞에 넣는다. `policies` 는 llm-rules 규칙을 앞에, 사용자가 적은 규칙을 뒤에 둔다. 주석은 병합하면서 제거되므로 `.bak` 를 남긴다.
+- `opencode.jsonc` 는 기존 값을 보존하고 없는 규칙만 더한다. OpenCode 는 나중에 맞은 규칙을 쓰므로 `permissions` 의 거부 규칙은 맨 뒤에, 승인 · 허용 규칙은 기존 거부 규칙보다 앞에 넣는다. `policies` 는 llm-rules 규칙을 앞에, 사용자가 적은 규칙을 뒤에 둔다. 주석은 병합하면서 제거되므로 직전 내용을 `.bak`(이미 있으면 `.bak.prev`)에 남긴다.
 - 이전 버전이 `permissions` 에 넣은 파일 접근 규칙은 `policies` 로 옮긴다. `permissions` 에 직접 적은 `.env` · `secrets/` · 키 파일 · `rm -rf` 의 허용은 `policies` 의 거부를 풀지 못한다. 설치기가 해당하는 규칙을 알려 주며, 계속 쓰려면 `policies` 끝에 `tool.use` allow 로 적는다.
 - `~/.claude/skills` 나 `~/.agents/skills` 에 같은 ID 의 Skill 이 있어도 `~/.config/opencode/skills` 가 우선한다 ([Skills](https://opencode.ai/docs/skills/)).
 

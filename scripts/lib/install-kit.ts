@@ -5,6 +5,7 @@ const MANAGED_BLOCK_BEGIN_PATTERN = /<!-- BEGIN: llm-rules \(managed by [^)]*\) 
 const MANAGED_BLOCK_END = '<!-- END: llm-rules -->'
 const EXECUTABLE_MODE = 0o755
 const BACKUP_SUFFIX = '.bak'
+const PREVIOUS_BACKUP_SUFFIX = '.bak.prev'
 
 export type InstallOptions = { isDryRun: boolean; shouldBackup: boolean }
 export type Tokens = Record<string, string>
@@ -17,6 +18,7 @@ type CopyFilesInput = {
     tokens?: Tokens
     isExecutable?: boolean
     shouldResetTarget?: boolean
+    shouldBackupExisting?: boolean
     excludedFiles?: readonly string[]
 }
 
@@ -97,7 +99,14 @@ export const removeMarkedBlock = (original: string, beginMarker: string, endMark
 
 export const backupFile = async (path: string, options: InstallOptions) => {
     if (!options.shouldBackup || !(await Bun.file(path).exists())) return
-    await copyFile(path, `${path}${BACKUP_SUFFIX}`)
+    const originalBackupPath = `${path}${BACKUP_SUFFIX}`
+    await copyFile(path, (await pathExists(originalBackupPath)) ? `${path}${PREVIOUS_BACKUP_SUFFIX}` : originalBackupPath)
+}
+
+export const writeWithBackup = async (path: string, text: string, options: InstallOptions) => {
+    if ((await readTextIfExists(path)) === text) return
+    await backupFile(path, options)
+    await Bun.write(path, text)
 }
 
 /**
@@ -137,6 +146,7 @@ export const copyRenderedFiles = async ({
     tokens,
     isExecutable,
     shouldResetTarget,
+    shouldBackupExisting,
     excludedFiles = [],
 }: CopyFilesInput) => {
     const files = (await readdir(sourceDir)).filter((file) => file.endsWith(extension) && !excludedFiles.includes(file))
@@ -148,7 +158,9 @@ export const copyRenderedFiles = async ({
     await mkdir(targetDir, { recursive: true })
     for (const file of files) {
         const targetPath = join(targetDir, file)
-        await Bun.write(targetPath, replaceTokens(await Bun.file(join(sourceDir, file)).text(), tokens))
+        const rendered = replaceTokens(await Bun.file(join(sourceDir, file)).text(), tokens)
+        if (shouldBackupExisting) await writeWithBackup(targetPath, rendered, options)
+        else await Bun.write(targetPath, rendered)
         if (isExecutable) await chmod(targetPath, EXECUTABLE_MODE)
     }
     log(`${label}: ${files.length}개 → ${targetDir}`)

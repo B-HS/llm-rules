@@ -255,6 +255,7 @@ if (items.includes('agents')) {
         label: 'agents',
         options,
         tokens,
+        shouldBackupExisting: true,
     })
 }
 if (items.includes('rules')) {

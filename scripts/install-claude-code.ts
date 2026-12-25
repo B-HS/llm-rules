@@ -19,6 +19,7 @@ import {
     replaceTokens,
     selectItems,
     warn,
+    writeWithBackup,
     type InstallOptions,
 } from './lib/install-kit'
 
@@ -206,7 +207,7 @@ const installCommands = async ({ claudeDir, tokens }: InstallContext) => {
     if (options.isDryRun) return
     await removeFiles(namespacedDir, ROOT_COMMAND_FILES, options)
     for (const file of ROOT_COMMAND_FILES) {
-        await Bun.write(join(claudeDir, 'commands', file), replaceTokens(await Bun.file(join(sourceDir, file)).text(), tokens))
+        await writeWithBackup(join(claudeDir, 'commands', file), replaceTokens(await Bun.file(join(sourceDir, file)).text(), tokens), options)
     }
 }
 
@@ -337,6 +338,7 @@ const install = async (location: Location) => {
             label: 'agents',
             options,
             tokens: context.tokens,
+            shouldBackupExisting: true,
         })
     }
     if (items.includes('output-style')) {

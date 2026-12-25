@@ -32,7 +32,7 @@ Claude Code 를 회사 · 개인 계정처럼 여러 프로필(`CLAUDE_CONFIG_DI
 | `--profile claude-personal` | 지정한 프로필. 이름이나 경로로 쓰고 여러 번 줄 수 있습니다 |
 | `--all-profiles` | 찾은 모든 프로필 |
 
-모든 설치기는 `--dry-run` 으로 변경 내용을 미리 보여 주고, 사용자 소유 파일을 보존하며, 덮어쓰기 전에 `.bak` 를 만듭니다.
+모든 설치기는 `--dry-run` 으로 설치할 항목과 위치를 미리 보여 줍니다. 설정 파일은 병합하며, llm-rules 가 관리하는 값(Claude Code 의 `attribution`, Codex `[agents]` 의 기본 모델과 동시 실행 수 등)은 바꾸고 나머지는 보존합니다. 설정 파일과 이름이 겹칠 수 있는 파일은 바뀔 때 백업합니다. 처음 내용은 `.bak` 에 남겨 두고, 그 뒤에는 직전 내용을 `.bak.prev` 에 둡니다. llm-rules 전용 폴더와 `llm-rules.*` 파일은 백업 없이 교체합니다.
 
 ## opencode · agy 를 workflow 에서 쓰기
 
