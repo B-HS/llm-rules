@@ -345,17 +345,16 @@ Skill 은 `opencode/assets/skills/` 에 있다.
 
 ### 적용하면서 정한 것
 
-- 서브에이전트 금지는 Claude Code 에만 적용했다. Codex 와 OpenCode 에는 Workflow 도구가 없어, 하위 에이전트는 지금처럼 사용자가 요청했을 때만 쓴다.
-- 사용자가 ultracode 를 켜면 workflow 를 요청한 것으로 본다. 내장 안내보다 컨벤션을 우선하게 했으므로, 이 조건을 적지 않으면 사용자가 켠 ultracode 를 코어가 막는다.
+- 서브에이전트 금지는 Claude Code 에만 적용한다. Codex 와 OpenCode 에는 Workflow 도구가 없으므로 서브에이전트를 그대로 두고, 지금처럼 사용자가 요청했을 때만 쓴다(사용자 확인).
+- workflow 를 쓰는 기준은 사용자의 직접 지시다. 사용자는 세션을 시작할 때 workflow 를 쓰라고 지시하고, 그 지시는 세션 내내 유효하다. ultracode 를 켠 것만으로는 지시로 보지 않는다(사용자 결정, 결정 5 의 B안). Codex 의 Ultra 도 같다.
 - 편집 hook 은 Prettier 설정 파일이 있을 때만 포맷한다. 설정 없이 Prettier 기본값이나 `.editorconfig` 만 쓰는 프로젝트에서는 자동 포맷이 꺼진다.
 - OpenCode 의 lint 지적이 모델에 전달되기 시작했으므로, 문서 예시와 같은 `lib/env.ts` · `db/index.ts` 와 도구 설정 파일은 지적하지 않게 했다.
 - Codex 의 force push 는 결정 6 의 A안대로 권한 규칙만 넓혔다. 막지 못하는 형태는 [QA 문서](../quality-assurance/2026-09-15-autonomy-verification-response.md)에 적었다.
 
 ### 적용한 항목
 
-- 전부 적용: 1 · 2 · 5 · 7 · 9 · 10 · 12 · 14 · 32 · 39 · 71
+- 전부 적용: 1 · 2 · 5 · 7 · 9 · 10 · 12 · 14 · 16 · 32 · 39 · 71
 - 4: Prettier 는 설정이 있을 때만 실행(Claude Code · Codex · Pi), 새로 넣은 줄만 검사(OpenCode). Claude Code · Codex 의 lint 는 아직 파일 전체를 검사한다
-- 16: ultracode. Codex 의 Ultra 는 남았다
 - 22 · 59: OpenCode 의 예외만. Claude Code · Codex 의 hook 과 규칙 문장은 남았다
 - 30 · 47: Claude Code 와 Codex 의 `verify` 에서 요청 없이 위임하는 문장
 - 35: Claude Code 의 reviewer 설명문. OpenCode 의 같은 파일은 남았다
