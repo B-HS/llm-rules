@@ -12,13 +12,15 @@ allowed-tools: Bash, Read, Grep, Glob
 - 비어 있으면 변경분 전체를 대상으로 합니다.
 
 변경된 파일 목록:
-!`git diff --name-only HEAD; git diff --name-only --cached; git ls-files --others --exclude-standard`
+!`(git diff --name-only HEAD; git diff --name-only --cached; git ls-files --others --exclude-standard) 2>/dev/null || echo "(Git 저장소가 아님)"`
 
 위 목록에서 중복을 제거하고, 그중 `*.ts *.tsx *.js *.jsx *.mts *.cts` 만 점검 대상으로 둡니다. 대상이 없으면 "점검할 TS/JS 변경 없음"으로 보고하고 종료합니다.
 
 ## 1. 타입체크 (common §1)
 
-!`if [ -x ./node_modules/.bin/tsc ]; then ./node_modules/.bin/tsc --noEmit; elif command -v bunx >/dev/null 2>&1; then bunx tsc --noEmit; else echo "tsc 없음 — 건너뜀"; fi`
+!`if [ -x ./node_modules/.bin/tsc ]; then ./node_modules/.bin/tsc --noEmit && echo "tsc 통과" || echo "tsc 실패"; else echo "로컬 tsc 없음 — 건너뜀"; fi`
+
+프로젝트에 `typecheck` 스크립트가 있으면 그 스크립트를 실행한 결과를 기준으로 합니다. 루트 `tsconfig.json` 이 `references` 만 가지면 위 명령은 아무 파일도 검사하지 않으므로 통과로 보고하지 않습니다. 로컬 tsc 가 없으면 새로 내려받지 않고 생략했다고 보고합니다.
 
 ## 2. Prettier 검사 (common §2)
 
