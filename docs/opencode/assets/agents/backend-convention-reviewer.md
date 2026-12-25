@@ -41,7 +41,7 @@ permissions:
 
 - route 팩토리는 `createXxxRoute(deps) => Hono` 이며 **반드시 `new Hono()` 인스턴스를 반환**한다.
 - 모든 핸들러가 **`withErrorHandling` 으로 감싸졌는지**.
-- 검증은 `validator('query' | 'json', zSchema)` 로, 값은 `c.req.valid(...)` + `z.infer<>` 로 타입 고정.
+- 검증은 `validator('query' | 'json' | 'param', zSchema, handleValidationResult)` 로, 값은 `c.req.valid(...)` + `z.infer<>` 로 타입 고정.
 - 합성 순서: **바깥 `withErrorHandling` → 안쪽 `withAuth`/`withAdmin`**(인증 실패의 `UNAUTHORIZED` 도 에러 핸들러가 받도록).
 
 ### 4. 에러 체계 (3-파일 중앙화)

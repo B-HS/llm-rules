@@ -38,6 +38,7 @@ tests/          - Bun 테스트 (route/service/dto/middleware/lib 대응)
 
 ```typescript
 const app = new Hono<AuthContext>()
+app.onError(toErrorResponse)                     // 미들웨어 · 검증에서 던진 에러도 같은 봉투로 변환 (§6.2)
 const composed = compose()                       // ① 의존성 전체 조립
 const { api, caldav } = createRouter(composed)   // ② route 팩토리 조립
 
@@ -154,8 +155,8 @@ export const createPostRoute = (deps: PostRouteDeps) => {
 
     route.get(
         '/',
-        describeRoute({ tags: ['Blog'], summary: '게시글 목록 조회', responses: { 200: { description: '목록' } } }),
-        validator('query', postListQuerySchema),
+        describeRoute({ tags: ['Blog'], summary: '게시글 목록 조회', responses: { 200: { description: '목록' }, ...errorResponses(['VALIDATION_ERROR']) } }),
+        validator('query', postListQuerySchema, handleValidationResult),
         withErrorHandling(async (c) => {
             const query = c.req.valid('query' as never) as z.infer<typeof postListQuerySchema>
             const result = await deps.postService.list(query)
@@ -165,9 +166,11 @@ export const createPostRoute = (deps: PostRouteDeps) => {
 
     route.get(
         '/:id',
-        describeRoute({ tags: ['Blog'], summary: '상세', responses: { 200: { description: '상세' }, ...errorResponses(['BLOG_POST_NOT_FOUND']) } }),
+        describeRoute({ tags: ['Blog'], summary: '상세', responses: { 200: { description: '상세' }, ...errorResponses(['VALIDATION_ERROR', 'BLOG_POST_NOT_FOUND']) } }),
+        validator('param', idParamSchema, handleValidationResult),
         withErrorHandling(async (c) => {
-            const post = await deps.postService.getById(Number(c.req.param('id')))
+            const { id } = c.req.valid('param' as never) as z.infer<typeof idParamSchema>
+            const post = await deps.postService.getById(id)
             if (!post) throw createAppError('BLOG_POST_NOT_FOUND')
             return c.json(successResponse({ post }))
         }),
@@ -180,8 +183,10 @@ export const createPostRoute = (deps: PostRouteDeps) => {
 규칙:
 
 - 모든 핸들러는 **`withErrorHandling` 으로 감싼다.** (§6)
-- 검증은 **`validator('query' | 'json', zSchema)`** (`hono-openapi/zod`), 값은 **`c.req.valid(...)`** 로 꺼내 `z.infer<>` 로 타입 고정.
-- 응답에 나타날 수 있는 에러는 **`errorResponses([...ErrorCode])`** 로 OpenAPI 에 함께 선언한다.
+- 검증은 **`validator('query' | 'json' | 'param', zSchema, handleValidationResult)`** 로 한다. 세 번째 인자를 빼면 라이브러리가 입력값과 이슈를 담은 다른 모양의 400 을 직접 돌려준다. (§6.2)
+- 검증한 값은 **`c.req.valid(...)`** 로 꺼내 `z.infer<>` 로 타입을 고정한다.
+- `describeRoute` · `validator` · `resolver` 는 모두 `hono-openapi` 에서 import 한다. (0.x 를 쓰는 기존 프로젝트는 `hono-openapi/zod` 를 유지한다)
+- 응답에 나타날 수 있는 에러는 **`errorResponses([...ErrorCode])`** 로 OpenAPI 에 함께 선언한다. `validator` 를 쓴 라우트에는 `VALIDATION_ERROR` 를 반드시 넣는다. 빠뜨리면 라이브러리가 자기 기본 모양의 400 을 스펙에 넣는다.
 - route 팩토리는 **반드시 `new Hono()` 인스턴스를 반환**한다. 조립은 `route/index.ts` 의 `createRouter` 가 한다.
 
 ---
@@ -191,6 +196,10 @@ export const createPostRoute = (deps: PostRouteDeps) => {
 > DTO 는 **Zod 스키마만** 둔다 (별도 validator 클래스 금지). 검증은 Route 의 `validator()` 가, 타입은 `z.infer` 가 담당한다.
 
 ```typescript
+// dto/common.ts
+export const idParamSchema = z.object({ id: z.coerce.number().int().positive() })
+
+// dto/blog.ts
 export const postListQuerySchema = z.object({
     page: z.coerce.number().int().positive().default(1),
     limit: z.coerce.number().int().min(1).max(100).default(20),
@@ -216,7 +225,7 @@ export type PostCreateInput = z.infer<typeof postCreateSchema>
 
 - 쿼리 파라미터는 **`z.coerce`** + `.default(...)` 로 문자열을 안전하게 강제 변환한다.
 - 단, 쿼리 파라미터의 **boolean 은 Zod 4 의 `z.stringbool()`** 로 변환한다. (`z.coerce.boolean()` 은 문자열 `'false'` 도 `true` 로 만들므로 금지) 기본 truthy/falsy 셋(`1`·`yes`·`on` 등)이 넓으므로 `'true'`/`'false'` 만 허용하려면 `z.stringbool({ truthy: ['true'], falsy: ['false'] })` 로 좁힌다. Zod 3 프로젝트는 기존 `z.enum(['true', 'false']).transform((v) => v === 'true')` 를 유지한다.
-- 여러 도메인이 공유하는 스키마(`idParamSchema` · `paginationQuerySchema` 등)는 **`dto/common.ts`** 에 모은다.
+- 여러 도메인이 공유하는 스키마(`idParamSchema` · `paginationQuerySchema` 등)는 **`dto/common.ts`** 에 모은다. id 가 문자열인 테이블(§10.2 의 `user` 등)은 `z.string().min(1)` 로 검증한다.
 - 입력 타입(`*Query`, `*Input`)은 **반드시** `z.infer<typeof *Schema>` 로 유도한다. 손으로 적지 않는다.
 
 ---
@@ -237,25 +246,19 @@ export type PostCreateInput = z.infer<typeof postCreateSchema>
 // lib/error-code.ts
 export const ERROR_CODE = {
     UNAUTHORIZED: 'UNAUTHORIZED',
+    FORBIDDEN: 'FORBIDDEN',
+    VALIDATION_ERROR: 'VALIDATION_ERROR',
+    INTERNAL_ERROR: 'INTERNAL_ERROR',
     BLOG_POST_NOT_FOUND: 'BLOG_POST_NOT_FOUND',
 } as const
 export type ErrorCode = (typeof ERROR_CODE)[keyof typeof ERROR_CODE]
 
 // lib/error.ts
-export type AppError = {
-    code: ErrorCode
-    message: string
-    statusCode: number
-    details?: Record<string, unknown>
-}
-export const createAppError = (code: ErrorCode, details?: Record<string, unknown>): AppError => ({
-    code,
-    message: ERROR_MESSAGE[code],
-    statusCode: getStatusCode(code),
-    details,
-})
+export type AppError = Error & { code: ErrorCode; statusCode: number; details?: Record<string, unknown> }
+export const createAppError = (code: ErrorCode, details?: Record<string, unknown>): AppError =>
+    Object.assign(new Error(ERROR_MESSAGE[code]), { code, statusCode: getStatusCode(code), details })
 export const isAppError = (error: unknown): error is AppError =>
-    typeof error === 'object' && error !== null && 'code' in error && 'message' in error && 'statusCode' in error
+    error instanceof Error && 'statusCode' in error && 'code' in error && typeof error.code === 'string' && Object.hasOwn(ERROR_CODE, error.code)
 ```
 
 규칙:
@@ -263,11 +266,33 @@ export const isAppError = (error: unknown): error is AppError =>
 - 에러 코드는 **도메인 접두사**로 네이밍한다. (`BLOG_*`, `MAIL_*`, `WEATHER_*`, 공통은 `UNAUTHORIZED`·`VALIDATION_ERROR` 등)
 - HTTP 상태는 **코드→상태 매핑(`STATUS_MAP`)** 으로 코드 한 곳에서 결정한다. 핸들러에서 상태코드를 직접 쓰지 않는다.
 - 던질 때는 **`throw createAppError('CODE')`** 만 사용한다. `new Error()` 직접 throw 금지.
+- `AppError` 는 `Error` 인스턴스로 만든다. 평범한 객체를 던지면 `app.onError` 가 받지 못해, 미들웨어에서 던진 401 이 500 이 된다.
 - 새 에러는 **세 파일(코드·메시지·상태) 모두**에 추가한다.
 
 ### 6.2 최상위 변환
 
-처리되지 않은 예외는 `withErrorHandling`(§7.1)에서 `INTERNAL_ERROR(500)` 로 변환하고, `isAppError` 인 것만 해당 `statusCode` 로 응답한다.
+처리되지 않은 예외는 `INTERNAL_ERROR(500)` 로 변환하고, `isAppError` 인 것만 해당 `statusCode` 로 응답한다. 변환은 `toErrorResponse` 한 곳에서 하고 `withErrorHandling`(§7.1)과 `app.onError`(§1.1)가 함께 쓴다.
+
+```typescript
+// lib/api-response.ts
+export const toErrorResponse = (error: unknown, c: Context) => {
+    if (isAppError(error)) return c.json(errorResponse(error.code, error.message, error.details), error.statusCode as 400)
+    if (error instanceof HTTPException && error.status < 500)
+        return c.json(errorResponse('VALIDATION_ERROR', ERROR_MESSAGE.VALIDATION_ERROR), error.status as 400)
+    captureException(error)
+    return c.json(errorResponse('INTERNAL_ERROR', ERROR_MESSAGE.INTERNAL_ERROR), 500)
+}
+
+type ValidationResult = { success: true } | { success: false; error: readonly { message: string }[] }
+export const handleValidationResult = (result: ValidationResult, c: Context) => {
+    if (!result.success) return toErrorResponse(createAppError('VALIDATION_ERROR', { issues: result.error }), c)
+}
+```
+
+- 미들웨어와 `validator` 는 `withErrorHandling` 바깥에서 실행된다. 여기서 던진 에러는 `app.onError(toErrorResponse)` 가 받는다.
+- 깨진 JSON 본문은 `handleValidationResult` 를 거치지 않고 `HTTPException`(`hono/http-exception`)으로 던져진다. 위 변환이 같은 봉투로 바꾼다.
+- 위 변환은 4xx `HTTPException` 을 모두 `VALIDATION_ERROR` 로, 5xx 를 500 으로 바꾸고 예외에 담긴 응답 헤더를 버린다. `bearerAuth`(401 · `WWW-Authenticate`) · `csrf`(403) · `bodyLimit`(413) · `timeout`(504) 처럼 `HTTPException` 을 던지는 미들웨어를 쓰면 상태별 에러 코드를 따로 매핑하고, 필요한 헤더는 `error.getResponse().headers` 에서 옮긴다.
+- `captureException` 은 에러 리포팅 도구(Sentry 등)의 전송 함수다. 리포팅 도구가 없는 프로젝트는 서버 로그 기록으로 대체한다.
 
 ---
 
@@ -282,14 +307,10 @@ export const withErrorHandling = (handler: Handler) => async (c: Context) => {
     try {
         return await handler(c)
     } catch (error) {
-        if (isAppError(error)) return c.json(errorResponse(error.code, error.message, error.details), error.statusCode as 400)
-        captureException(error)
-        return c.json(errorResponse('INTERNAL_ERROR', ERROR_MESSAGE.INTERNAL_ERROR), 500)
+        return toErrorResponse(error, c)
     }
 }
 ```
-
-- `captureException` 은 에러 리포팅 도구(Sentry 등)의 전송 함수다. 리포팅 도구가 없는 프로젝트는 서버 로그 기록으로 대체한다.
 
 ### 7.2 인증 HOF — `withAuth` / `withAdmin` / `withApiToken`
 
@@ -472,7 +493,7 @@ describe('postService.getById', () => {
 const envSchema = z.object({
     DATABASE_URL: z.string().min(1),
     BASE_URL: z.string().min(1).optional(),
-    NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+    NODE_ENV: z.enum(['development', 'production', 'test']).default('production'),
 })
 export type Env = z.infer<typeof envSchema>
 
@@ -486,4 +507,5 @@ export const getEnv = () => {
 }
 ```
 
+- `NODE_ENV` 가 없으면 `production` 으로 본다. 배포할 때 빠뜨려도 API 문서와 에러 상세가 열리지 않게 하기 위해서다. 개발 스크립트에는 `NODE_ENV=development` 를 적는다. (예: `"dev": "NODE_ENV=development bun --hot index.ts"`)
 - 환경변수는 **`getEnv()` 를 통해서만** 접근한다. `process.env` 직접 접근은 부트스트랩/싱글톤 내부로 제한한다.
