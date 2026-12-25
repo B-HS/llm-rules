@@ -1,7 +1,7 @@
 # Opus 5.6 기준 룰 점검 — Claude Code · Codex · OpenCode (2026-12-25)
 
 - 요청: 세 에디션의 룰을 전체적으로 점검한다. 특히 Claude Code 는 Opus 5.6 공식 지침을 찾아, 지금 룰에서 고도화하거나 고칠 것이 있는지 검토한다.
-- 상태: 점검 완료, 결정 대기. 룰 · 자산 · 설치기는 아직 고치지 않았다.
+- 상태: 2026-12-25 에 먼저 고칠 5건과 결정 5건을 적용했다([10절](#10-결정-기록-2026-12-25)). 1~9절은 적용 전의 점검 결과다. 나머지 항목은 결정 대기다.
 - 대상: 커밋 `5dba4fc` 의 코어, 도메인 규칙, hook · 권한 · 커맨드 · Skill · 에이전트, 설치기, 안내 문서. Pi 는 점검하지 않았다. 네 에디션이 문구를 맞춰야 하는 곳은 고칠 때 Pi 도 함께 바꾼다.
 
 ## 회신 방법
@@ -328,3 +328,37 @@ Skill 은 `opencode/assets/skills/` 에 있다.
 | Claude Code | [Best practices](https://code.claude.com/docs/en/best-practices) · [Memory](https://code.claude.com/docs/en/memory) · [Model configuration](https://code.claude.com/docs/en/model-config) · [Settings](https://code.claude.com/docs/en/settings-reference) · [Permissions](https://code.claude.com/docs/en/permissions) · [Permission modes](https://code.claude.com/docs/en/permission-modes) · [Hooks](https://code.claude.com/docs/en/hooks) · [Skills](https://code.claude.com/docs/en/skills) · [Subagents](https://code.claude.com/docs/en/sub-agents) · [Output styles](https://code.claude.com/docs/en/output-styles) · 변경 이력 2.1.325 이후 | 로컬 2.1.358 |
 | Codex | [AGENTS.md](https://learn.chatgpt.com/docs/agent-configuration/agents-md) · [Rules](https://learn.chatgpt.com/docs/agent-configuration/rules) · [Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents) · [Hooks](https://learn.chatgpt.com/docs/hooks) · [Skills](https://learn.chatgpt.com/docs/build-skills) · [Models](https://learn.chatgpt.com/docs/models) · [Configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference) · 변경 이력 0.155.1 이후 | 로컬 0.155.1, 최신 0.180.0 |
 | OpenCode | [Instructions](https://opencode.ai/docs/instructions/) · [Agents](https://opencode.ai/docs/agents/) · [Permissions](https://opencode.ai/docs/permissions/) · [Policies](https://opencode.ai/docs/policies/) · [Tools](https://opencode.ai/docs/tools/) · [Skills](https://opencode.ai/docs/skills/) · [Plugins](https://opencode.ai/docs/plugins/) · 릴리스 노트와 v2.4.3 소스 | 로컬 2.4.3 |
+
+---
+
+## 10. 결정 기록 (2026-12-25)
+
+사용자가 먼저 고칠 5건(항목 1 · 2 · 5 · 7 · 9 · 10)과 아래 결정 5건을 정했다. 그 밖의 항목은 아직 정하지 않았다.
+
+| 주제 | 정한 내용 | 5절의 결정 |
+| --- | --- | --- |
+| 메인 모델 | 고정하지 않는다. 예전 설치기가 넣은 Fable · `high` 쌍이 그대로 있을 때만 지운다 | 1 의 A안 |
+| 서브에이전트 | 쓰지 않는다. 에이전트에 맡길 일은 Workflow 도구로만 한다. workflow 에이전트의 effort 는 `high` 그대로다 | 2 대신 새로 정함 |
+| 내장 안내와 충돌 | 내장 안내는 기본값으로 보고, 컨벤션이 다르게 정한 것은 컨벤션을 따른다 | 3 의 A안 |
+| `/prepare-new` | 이번 세션이 닿은 문서만 대조하고, 끝나면 문서를 커밋 · 푸시한다. 새 세션이 시작하기 전에 확인받는 절차는 유지한다 | 9 의 A안 |
+| 기존 프로젝트 | 구조가 다르면 FSD 와 Prettier 설정을 강요하지 않는다. 의존성은 새로 추가할 때만 최신 버전을 쓴다 | 10 의 A안 |
+
+### 적용하면서 정한 것
+
+- 서브에이전트 금지는 Claude Code 에만 적용했다. Codex 와 OpenCode 에는 Workflow 도구가 없어, 하위 에이전트는 지금처럼 사용자가 요청했을 때만 쓴다.
+- 사용자가 ultracode 를 켜면 workflow 를 요청한 것으로 본다. 내장 안내보다 컨벤션을 우선하게 했으므로, 이 조건을 적지 않으면 사용자가 켠 ultracode 를 코어가 막는다.
+- 편집 hook 은 Prettier 설정 파일이 있을 때만 포맷한다. 설정 없이 Prettier 기본값이나 `.editorconfig` 만 쓰는 프로젝트에서는 자동 포맷이 꺼진다.
+- OpenCode 의 lint 지적이 모델에 전달되기 시작했으므로, 문서 예시와 같은 `lib/env.ts` · `db/index.ts` 와 도구 설정 파일은 지적하지 않게 했다.
+- Codex 의 force push 는 결정 6 의 A안대로 권한 규칙만 넓혔다. 막지 못하는 형태는 [QA 문서](../quality-assurance/2026-09-15-autonomy-verification-response.md)에 적었다.
+
+### 적용한 항목
+
+- 전부 적용: 1 · 2 · 5 · 7 · 9 · 10 · 12 · 14 · 32 · 39 · 71
+- 4: Prettier 는 설정이 있을 때만 실행(Claude Code · Codex · Pi), 새로 넣은 줄만 검사(OpenCode). Claude Code · Codex 의 lint 는 아직 파일 전체를 검사한다
+- 16: ultracode. Codex 의 Ultra 는 남았다
+- 22 · 59: OpenCode 의 예외만. Claude Code · Codex 의 hook 과 규칙 문장은 남았다
+- 30 · 47: Claude Code 와 Codex 의 `verify` 에서 요청 없이 위임하는 문장
+- 35: Claude Code 의 reviewer 설명문. OpenCode 의 같은 파일은 남았다
+- 62: `fsd.md` 머리말의 적용 대상. 글롭과 다른 문서의 머리말은 남았다
+
+8절에서 확인하지 못했다고 적은 Claude Code 의 권한 매칭은 auto 모드의 실제 세션에서 확인했다. 결과와 남은 검증은 [검증 기록](../quality-assurance/2026-12-25-opus-5-6-rule-fixes.md)에 있다.
