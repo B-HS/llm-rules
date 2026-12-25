@@ -104,7 +104,10 @@ const mergePermissionRules = (currentRules: unknown[], templateRules: unknown[])
     templateRules.reduce<unknown[]>((merged, rule, index) => {
         const mergedKeys = merged.map(toRuleKey)
         if (mergedKeys.includes(toRuleKey(rule))) return merged
-        const laterDenyKeys = templateRules.slice(index + 1).filter(isDenyRule).map(toRuleKey)
+        const laterDenyKeys = templateRules
+            .slice(index + 1)
+            .filter(isDenyRule)
+            .map(toRuleKey)
         const insertIndex = isDenyRule(rule) ? -1 : mergedKeys.findIndex((key) => laterDenyKeys.includes(key))
         return insertIndex === -1 ? [...merged, rule] : merged.toSpliced(insertIndex, 0, rule)
     }, currentRules)

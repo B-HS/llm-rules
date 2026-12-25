@@ -339,7 +339,10 @@ describe('Claude Code 설치기', () => {
             }
 
             expect(await installWith('fresh', {})).toEqual({ model: undefined, effortLevel: undefined })
-            expect(await installWith('retired-default', { model: 'fable', effortLevel: 'high' })).toEqual({ model: undefined, effortLevel: undefined })
+            expect(await installWith('retired-default', { model: 'fable', effortLevel: 'high' })).toEqual({
+                model: undefined,
+                effortLevel: undefined,
+            })
             expect(await installWith('user-opus', { model: 'opus', effortLevel: 'high' })).toEqual({ model: 'opus', effortLevel: 'high' })
             expect(await installWith('user-fable', { model: 'fable' })).toEqual({ model: 'fable', effortLevel: undefined })
         })

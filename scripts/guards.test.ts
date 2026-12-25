@@ -75,14 +75,23 @@ describe('OpenCode 플러그인', () => {
                 return event.result.content.map(({ text }) => text).join('\n')
             }
             const memoLine = MEMO_COMPONENT.split('\n')[1]
-            const patchText = ['*** Begin Patch', '*** Update File: src/old.tsx', '*** Move to: src/sample.tsx', '@@', `+${memoLine}`, '*** End Patch'].join('\n')
+            const patchText = [
+                '*** Begin Patch',
+                '*** Update File: src/old.tsx',
+                '*** Move to: src/sample.tsx',
+                '@@',
+                `+${memoLine}`,
+                '*** End Patch',
+            ].join('\n')
 
             expect(await run('edit', { path: 'src/sample.tsx', oldString: 'a', newString: memoLine })).toContain('React Compiler')
             expect(await run('patch', { patchText })).toContain('React Compiler')
             expect(await run('write', { path: 'src/sample.tsx', content: MEMO_COMPONENT })).toBe('ok')
             expect(await run('write', { path: 'src/sample.tsx', content: MEMO_COMPONENT.replaceAll('\n', '\r\n') })).toBe('ok')
             expect(await run('edit', { path: 'src/sample.tsx', oldString: memoLine, newString: `${memoLine}\n    const next = 1` })).toBe('ok')
-            expect(await run('edit', { path: 'src/sample.tsx', oldString: memoLine, newString: `    if (isReady) {\n    ${memoLine}\n    }` })).toBe('ok')
+            expect(await run('edit', { path: 'src/sample.tsx', oldString: memoLine, newString: `    if (isReady) {\n    ${memoLine}\n    }` })).toBe(
+                'ok',
+            )
         })
     })
 
@@ -96,7 +105,13 @@ describe('OpenCode 플러그인', () => {
             const { getHandler } = await setupOpenCodePlugin(directory)
             for (const [path, content] of Object.entries(files)) {
                 await mkdir(dirname(join(directory, path)), { recursive: true })
-                const event = { id: path, tool: 'write', input: { path, content }, status: 'completed', result: { content: [{ type: 'text', text: 'ok' }] } }
+                const event = {
+                    id: path,
+                    tool: 'write',
+                    input: { path, content },
+                    status: 'completed',
+                    result: { content: [{ type: 'text', text: 'ok' }] },
+                }
                 getHandler('execute.before')(event)
                 await writeFile(join(directory, path), content)
                 await getHandler('execute.after')(event)

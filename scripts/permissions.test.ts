@@ -51,13 +51,15 @@ describe('push 권한 규칙', () => {
     test('Claude Code 는 일반 push 만 바로 허용하고 force push 를 위치와 관계없이 거부한다', async () => {
         const { permissions } = await readClaudeSettings()
         const decide = (command: string) => DECISION_ORDER.find((decision) => permissions[decision].some((rule) => matchesClaudeRule(rule, command)))
-        for (const decision of DECISION_ORDER) for (const command of PUSH_CASES[decision]) expect(`${command} ${decide(command)}`).toBe(`${command} ${decision}`)
+        for (const decision of DECISION_ORDER)
+            for (const command of PUSH_CASES[decision]) expect(`${command} ${decide(command)}`).toBe(`${command} ${decision}`)
     })
 
     test('OpenCode 는 마지막에 맞은 규칙으로 같은 판정을 낸다', async () => {
         const shellRules = (await readOpenCodeConfig()).permissions.filter(({ action }) => action === 'shell')
         const decide = (command: string) => shellRules.findLast(({ resource }) => matchesOpenCodeRule(resource, command))?.effect ?? 'allow'
-        for (const decision of DECISION_ORDER) for (const command of PUSH_CASES[decision]) expect(`${command} ${decide(command)}`).toBe(`${command} ${decision}`)
+        for (const decision of DECISION_ORDER)
+            for (const command of PUSH_CASES[decision]) expect(`${command} ${decide(command)}`).toBe(`${command} ${decision}`)
     })
 })
 
