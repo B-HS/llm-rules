@@ -8,7 +8,7 @@
 
 ## 1. 공통 원칙
 
-- **렌더러 = 프론트엔드**: 화면을 그리는 코드는 전부 [frontend.md](./frontend.md) 규칙(FSD, `FC<Props>`, hook 순서, React Compiler, JSX inline 등)을 적용한다.
+- **렌더러 = 프론트엔드**: 화면을 그리는 코드는 전부 [frontend.md](./frontend.md) 규칙(`FC<Props>`, hook 순서, React Compiler, JSX inline 등)을 적용한다. FSD 구조(§2.1 의 `renderer/`)는 신규 앱과 이미 FSD 를 쓰는 앱에만 적용한다. ([fsd.md](./fsd.md))
 - **셸 ≠ 프론트엔드**: 메인 프로세스 / 네이티브 브리지는 UI 프레임워크 규칙을 따르지 않는다. 아래 규칙을 적용한다.
 - **IPC 는 타입으로 계약한다**: 프로세스 간 통신은 반드시 타입 정의된 이벤트/커맨드 맵을 통해서만 한다.
 - **권한 최소화**: 렌더러에는 필요한 API 만 preload(bridge)로 노출한다. 네이티브 전권을 그대로 넘기지 않는다.

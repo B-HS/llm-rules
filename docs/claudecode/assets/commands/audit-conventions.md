@@ -27,6 +27,8 @@ allowed-tools: Bash, Read, Grep, Glob
 대상 파일에 대해서만 포맷 위반을 확인합니다(자동 수정하지 않고 `--check` 만):
 !`if [ -x ./node_modules/.bin/prettier ]; then ./node_modules/.bin/prettier --check $(git diff --name-only HEAD; git diff --name-only --cached; git ls-files --others --exclude-standard) 2>&1 | grep -Ei 'warn|\.(ts|tsx|js|jsx|mts|cts)$' | head -50; else echo "prettier 없음 — 건너뜀"; fi`
 
+프로젝트에 Prettier 설정 파일이 없으면 위 결과는 기본값 기준이므로 위반으로 보고하지 않고 생략했다고 적습니다.
+
 ## 3. 금지 패턴 grep — 대상 파일만
 
 각 대상 파일을 `Grep`(또는 Read 통독)으로 아래 패턴을 검사합니다. lint-edit 훅과 동일한 분류(HARD=수정대상 / SOFT=경고)를 따릅니다.

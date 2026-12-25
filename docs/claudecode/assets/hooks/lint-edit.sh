@@ -16,11 +16,12 @@ case "$file" in
 esac
 [ -f "$file" ] || exit 0
 
-# --- 1. Prettier 자동 정렬 (common §2) — best-effort, 없으면 건너뜀 ---
+# --- 1. Prettier 자동 정렬 (common §2) — best-effort, prettier 나 설정 파일이 없으면 건너뜀 ---
 run_prettier() {
-    if [ -x "./node_modules/.bin/prettier" ]; then ./node_modules/.bin/prettier --write "$1" >/dev/null 2>&1
-    elif command -v prettier >/dev/null 2>&1; then prettier --write "$1" >/dev/null 2>&1
-    fi
+    local prettier_bin="./node_modules/.bin/prettier"
+    [ -x "$prettier_bin" ] || prettier_bin="$(command -v prettier)" || return 0
+    "$prettier_bin" --find-config-path "$1" >/dev/null 2>&1 || return 0
+    "$prettier_bin" --write "$1" >/dev/null 2>&1
 }
 run_prettier "$file"
 

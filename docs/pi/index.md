@@ -43,7 +43,7 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/B-HS/llm-rules/main/inst
 - `bash` 의 `.env` 파일 참조, force push 계열, `rm -rf`
 - 코드 파일에 쓰는 시크릿 패턴
 
-편집한 TypeScript·JavaScript 파일은 프로젝트의 Prettier 가 있으면 포맷하고, 컨벤션 위반을 도구 결과에 덧붙인다.
+편집한 TypeScript·JavaScript 파일은 프로젝트에 Prettier 와 그 설정 파일이 있으면 포맷하고, 컨벤션 위반을 도구 결과에 덧붙인다.
 
 ## 확인
 

@@ -204,7 +204,10 @@ export default (pi: ExtensionApi) => {
             () => true,
             () => false,
         )
-        if (hasPrettier) await pi.exec(prettierPath, ['--write', absolutePath], { cwd: ctx.cwd, timeout: PRETTIER_TIMEOUT_MS }).catch(() => undefined)
+        const runPrettier = (option: string) =>
+            pi.exec(prettierPath, [option, absolutePath], { cwd: ctx.cwd, timeout: PRETTIER_TIMEOUT_MS }).catch(() => undefined)
+        const configLookup = hasPrettier ? await runPrettier('--find-config-path') : undefined
+        if (configLookup?.code === 0) await runPrettier('--write')
         const content = await readFile(absolutePath, 'utf8').catch(() => undefined)
         if (content === undefined) return undefined
         const feedback = buildLintFeedback(absolutePath, content)

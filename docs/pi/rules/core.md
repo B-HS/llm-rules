@@ -99,6 +99,6 @@
 - 코드 주석을 쓰지 않는다. 공개 API 의 영어 JSDoc 만 예외이고 설명은 `docs/` 에 남긴다.
 - 의미 있는 리터럴은 UPPER_SNAKE_CASE 상수나 prop 으로 뺀다. 함수 공통화는 2회 이상 쓰일 때만 한다. named export 가 기본이다.
 - 네이밍: 폴더·파일 kebab-case, 컴포넌트·타입 PascalCase, 변수·함수 camelCase, 상수 UPPER_SNAKE_CASE, Boolean `is` / `has` / `can` / `should`, 핸들러 `handle~`, Hook `use~`, HOF `with~`, Factory `create~`.
-- 프론트엔드: 변형 FSD(`app → pages → widgets → features → entities → shared`, 의존은 위에서 아래로만), barrel 없음, 1파일 1 export, `FC<Props>`, 본문 순서 `useRef → useState → 함수·로직 → useEffect·custom hooks`, `useCallback` · `useMemo` 없음(React Compiler), `useEffect` 는 외부 시스템 동기화에만, 서버 상태는 TanStack Query(`queryOptions` + `QUERY_KEY`), 폼은 react-hook-form + `zodResolver`.
+- 프론트엔드: 변형 FSD(`app → pages → widgets → features → entities → shared`, 의존은 위에서 아래로만), barrel 없음, 1파일 1 export, `FC<Props>`, 본문 순서 `useRef → useState → 함수·로직 → useEffect·custom hooks`, `useCallback` · `useMemo` 없음(React Compiler), `useEffect` 는 외부 시스템 동기화에만, 서버 상태는 TanStack Query(`queryOptions` + `QUERY_KEY`), 폼은 react-hook-form + `zodResolver`. 구조나 라이브러리가 다른 기존 프로젝트에서는 폴더 구조 · import 방식 · 라이브러리를 그 프로젝트에 맞추고 나머지는 지킨다.
 - 백엔드: Route(DTO 검증·에러 변환) → Service(도메인 로직) → `*ServiceDb`(compose 의 Drizzle 구현), Factory DI, `withErrorHandling` · `withAuth` HOF, `createAppError`, 응답 헬퍼, `getEnv()`.
 - 데스크톱: 렌더러는 프론트엔드 규칙, IPC 는 타입 계약, preload 노출은 최소.

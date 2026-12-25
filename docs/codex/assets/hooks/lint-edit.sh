@@ -19,10 +19,10 @@ while IFS= read -r file; do
     esac
     [ -f "$file" ] || continue
 
-    if [ -x ./node_modules/.bin/prettier ]; then
-        ./node_modules/.bin/prettier --write "$file" >/dev/null 2>&1 || true
-    elif command -v prettier >/dev/null 2>&1; then
-        prettier --write "$file" >/dev/null 2>&1 || true
+    prettier_bin="./node_modules/.bin/prettier"
+    [ -x "$prettier_bin" ] || prettier_bin="$(command -v prettier || true)"
+    if [ -n "$prettier_bin" ] && "$prettier_bin" --find-config-path "$file" >/dev/null 2>&1; then
+        "$prettier_bin" --write "$file" >/dev/null 2>&1 || true
     fi
 
     content="$(cat "$file")"

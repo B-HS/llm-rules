@@ -1,7 +1,7 @@
 # QUERY — TanStack Query 사용지침 (v5)
 
 > [common.md](./common.md) · [frontend.md](./frontend.md) · [fsd.md](./fsd.md) 를 전제로 한다.
-> **서버 상태는 TanStack React Query v5 로만 다룬다.** 로컬 상태는 `useState`, 그 밖의 전역 클라이언트 상태는 [frontend.md 6](./frontend.md#6-상태-관리) 의 사다리(Context 는 provider 한정 · 실수요 시 zustand)를 따른다 — 서버 상태를 store·Context 에 넣지 않는다.
+> **서버 상태는 TanStack React Query v5 로만 다룬다.** 다른 서버 상태 라이브러리를 쓰는 기존 프로젝트에서는 그 라이브러리를 따르고 이 문서를 적용하지 않는다. TanStack Query 를 쓰지만 FSD 구조가 아닌 프로젝트에서는 파일 위치(§2 의 `shared`, §3 의 `entities`)만 그 프로젝트에 맞춘다. 로컬 상태는 `useState`, 그 밖의 전역 클라이언트 상태는 [frontend.md 6](./frontend.md#6-상태-관리) 의 사다리(Context 는 provider 한정 · 실수요 시 zustand)를 따른다 — 서버 상태를 store·Context 에 넣지 않는다.
 
 ---
 
