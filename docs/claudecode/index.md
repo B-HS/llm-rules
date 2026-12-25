@@ -42,7 +42,7 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/B-HS/llm-rules/main/inst
 
 표의 `~/.claude` 는 기본 프로필 기준이다. 다른 프로필에 설치하면 그 폴더 아래에 같은 구조로 놓인다.
 
-설치기는 사용자 소유 파일을 보존한다. `settings.json` 은 병합하고, `agents/` 에는 파일 단위로만 복사하며, `skills/` 에서는 이 에디션이 설치하는 폴더만 교체하고, 변경 전 `.bak` 를 만든다. 이전 버전이 만든 `CLAUDE.md` 의 `@import` 블록, `~/.claude/convention/`, 현황 창 mod(`llm-rules-watch`)는 정리한다.
+설치기는 사용자 소유 파일을 보존한다. `deny` 에 직접 적은 `Read(!.env.local)` 같은 예외는 `//` 로 시작하는 규칙을 풀지 못한다. 계속 쓰려면 설치한 뒤 `settings.json` 에서 해당하는 `Read(//**/...)` 줄을 지운다. 다시 설치하면 그 줄이 돌아온다. `settings.json` 은 병합하고, `agents/` 에는 파일 단위로만 복사하며, `skills/` 에서는 이 에디션이 설치하는 폴더만 교체하고, 변경 전 `.bak` 를 만든다. 이전 버전이 만든 `CLAUDE.md` 의 `@import` 블록, `~/.claude/convention/`, 현황 창 mod(`llm-rules-watch`)는 정리한다.
 
 ## opencode · agy 위임
 

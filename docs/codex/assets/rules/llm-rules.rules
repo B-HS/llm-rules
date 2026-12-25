@@ -1,8 +1,24 @@
+RECURSIVE_DELETE_REASON = "재귀 강제 삭제 대신 정확한 대상을 확인하고 복구 가능한 삭제를 사용하세요."
+
 prefix_rule(
-    pattern = ["rm", "-rf"],
+    pattern = ["rm", ["-rf", "-fr", "-Rf", "-fR"]],
     decision = "forbidden",
-    justification = "재귀 강제 삭제 대신 정확한 대상을 확인하고 복구 가능한 삭제를 사용하세요.",
-    match = ["rm -rf build"],
+    justification = RECURSIVE_DELETE_REASON,
+    match = ["rm -rf build", "rm -fr build"],
+)
+
+prefix_rule(
+    pattern = ["rm", ["-r", "-R"], "-f"],
+    decision = "forbidden",
+    justification = RECURSIVE_DELETE_REASON,
+    match = ["rm -r -f build"],
+)
+
+prefix_rule(
+    pattern = ["rm", "-f", ["-r", "-R"]],
+    decision = "forbidden",
+    justification = RECURSIVE_DELETE_REASON,
+    match = ["rm -f -r build"],
 )
 
 FORCE_FLAGS = ["--force", "-f", "--force-with-lease", "--force-if-includes", "-uf", "-fu", "--mirror"]
@@ -76,6 +92,32 @@ prefix_rule(
     decision = "prompt",
     justification = DELETE_PUSH_REASON,
     match = ["git push origin main --delete"],
+)
+
+ENV_FILE_NAMES = [".env", ".env.local", ".env.development", ".env.production", ".env.staging", ".env.test", ".env.development.local", ".env.production.local", ".env.test.local"]
+ENV_FILES = ENV_FILE_NAMES + ["./" + name for name in ENV_FILE_NAMES]
+ENV_FILE_REASON = "환경 파일은 커밋하지 않습니다. 키 이름은 .env.example 에 적으세요."
+
+prefix_rule(
+    pattern = ["git", "add", ENV_FILES],
+    decision = "forbidden",
+    justification = ENV_FILE_REASON,
+    match = ["git add .env", "git add ./.env.production", "git add .env.development.local"],
+    not_match = ["git add .env.example"],
+)
+
+prefix_rule(
+    pattern = ["git", "add", ["-f", "--force", "--"], ENV_FILES],
+    decision = "forbidden",
+    justification = ENV_FILE_REASON,
+    match = ["git add -f .env", "git add -- .env"],
+)
+
+prefix_rule(
+    pattern = ["git", "add"],
+    decision = "allow",
+    justification = "커밋할 파일을 지정해 스테이징합니다.",
+    match = ["git add src/example.ts"],
 )
 
 prefix_rule(

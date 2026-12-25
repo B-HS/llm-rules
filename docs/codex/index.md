@@ -25,7 +25,7 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/B-HS/llm-rules/main/inst
 | `agents` | `~/.codex/agents/*.toml` | workflow 작업자 4종과 reviewer 7종 |
 | `hooks` | `~/.codex/hooks.json` · `~/.codex/hooks/llm-rules/` | 시크릿 차단, 편집 후 lint, 진행 중인 PROCESS 작업 주입 |
 | `config` | `~/.codex/config.toml` 의 `[agents]` | subagent 기본 모델과 동시 실행 수 |
-| `rules` | `~/.codex/rules/llm-rules.rules` | Execpolicy: 일반 Git 허용, 자주 쓰는 형태의 force push 와 `rm -rf` 금지, 원격 브랜치 삭제는 확인 |
+| `rules` | `~/.codex/rules/llm-rules.rules` | Execpolicy: 일반 Git 허용, 자주 쓰는 형태의 force push · `rm -rf` · `.env` 스테이징 금지, 원격 브랜치 삭제는 확인 |
 
 설치기는 `AGENTS.md` 의 관리 블록만 교체하고 `config.toml` · `hooks.json` 의 사용자 값을 보존한다. hook 은 새 세션의 `/hooks` 에서 신뢰 승인해야 실행된다.
 

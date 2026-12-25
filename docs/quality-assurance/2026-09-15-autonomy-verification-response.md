@@ -36,6 +36,13 @@
 - 보류 이유: Codex 에서 나머지를 막으려면 사용자가 제거하도록 지정한 Git guard hook 을 다시 넣어야 한다.
 - 재개 조건: Codex 의 `prefix_rule` 이 임의 인자 위치를 지원하거나, 사용자가 force 전용 hook 을 승인하거나, 위 형태로 실제 force push 가 한 번이라도 일어났을 때
 
+### Codex 권한 규칙이 잡지 못하는 .env 스테이징
+
+- 추가: 2026-12-25. `git add` 를 허용하면서 `.env` 계열 거부를 함께 넣었지만, `prefix_rule` 은 앞에서부터 비교하고 경로 와일드카드가 없다.
+- 남는 형태: `git add apps/web/.env` 처럼 하위 폴더에 있는 파일, `git add src/a.ts .env` 처럼 두 번째 인자부터 나오는 파일, 목록에 없는 이름. `git add` 허용 규칙에 걸려 그대로 실행된다. Claude Code 와 OpenCode 는 와일드카드로 막는다.
+- 현재 방어: `.gitignore`, 키 파일을 커밋하지 않는다는 룰 문장, 커밋 전 staged diff 확인
+- 재개 조건: `prefix_rule` 이 임의 인자 위치나 경로 패턴을 지원하거나, 이 형태로 `.env` 가 한 번이라도 커밋됐을 때
+
 ## 공식 기준
 
 - OpenAI GPT-5.6 Luna 모델 문서의 `xhigh` reasoning 지원
