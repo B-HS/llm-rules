@@ -104,7 +104,8 @@ const ComposeForm: FC<ComposeFormProps> = ({ defaultValues, onSubmit }) => {
 
 - 수동 메모이제이션을 하지 않는다. (의존성 배열 관리 비용 제거)
 - 함수·파생 값은 그냥 평범하게 작성한다. 최적화는 컴파일러가 한다.
-- **모든 React 프로젝트에서 React Compiler 를 활성화한다** — 이 금지 규칙의 전제다. Next.js 는 next.config([9. Next.js 설정](#9-nextjs-설정)), Vite·데스크톱 렌더러는 `babel-plugin-react-compiler` 로 설정한다.
+- **모든 React 프로젝트에서 React Compiler 를 활성화한다** — 이 금지 규칙의 전제다. Next.js 는 next.config([9. Next.js 설정](#9-nextjs-설정))에서 켠다.
+- Vite·데스크톱 렌더러는 `@vitejs/plugin-react` 6 이상이면 `plugins: [react(), babel({ presets: [reactCompilerPreset()] })]` 로 켠다. `babel` 은 `@rolldown/plugin-babel`, `reactCompilerPreset` 은 `@vitejs/plugin-react` 에서 가져오고 `@babel/core` · `babel-plugin-react-compiler` 를 함께 설치한다. 6 에서 없어진 `react({ babel })` 옵션은 경고 없이 무시되어 컴파일러가 꺼진 채 빌드된다. 5 이하는 기존 `react({ babel: { plugins: [...] } })` 설정을 유지한다.
 
 ```typescript
 // X
@@ -197,11 +198,11 @@ type ApiSuccessResponse<T> = { success: true; data: T }
 type ApiErrorResponse = { success: false; error: { code: string; message: string } }
 ```
 
-**헬퍼가 없는 프로젝트에서는** `shared/lib/fetch.ts` 에 생성한다. 최소 계약:
+**헬퍼가 없는 프로젝트에서는** `shared/lib/fetch.ts` 에 생성한다. `next/headers` 는 파일 맨 위에서 import 하지 않는다. 클라이언트 번들에 들어가 빌드가 실패한다. `clientFetch` 도 서버 프리페치에서 호출된다. 로그인이 필요한 요청에는 `credentials: 'include'` 를 넘기고, 서버에서 실행될 때(`typeof window === 'undefined'`) 그 요청에서만 함수 안의 `await import('next/headers')` 로 쿠키를 읽어 전달한다. 쿠키를 읽은 페이지는 요청마다 렌더링되어 ISR 이 꺼지므로, 공개 데이터 요청에서는 읽지 않는다. 최소 계약:
 
 - BASE_URL 결합 + `fetch` 래핑, JSON 파싱, 제네릭 `<T>` 반환
 - 응답 봉투 해석 — `success: false` 면 `error.code`/`message` 를 담아 throw, `success: true` 면 `data` 만 반환
-- 서버용은 쿠키/헤더 전달을 지원한다 (프리페치·서버 컴포넌트에서 호출되므로 — [query.md §6](./query.md))
+- 서버에서 실행될 때는 절대 URL 을 쓰고, 로그인이 필요한 요청이면 쿠키/헤더를 전달한다 (프리페치·서버 컴포넌트에서 호출되므로 — [query.md §6](./query.md))
 
 ### 7.1 Server Actions
 
