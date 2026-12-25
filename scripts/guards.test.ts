@@ -58,6 +58,7 @@ describe('OpenCode 플러그인', () => {
             const before = getHandler('execute.before')
             expect(() => before({ tool: 'write', input: { filePath: 'src/config.ts', content: `const key = "${FAKE_AWS_KEY}"` } })).toThrow('시크릿')
             expect(before({ tool: 'write', input: { filePath: 'docs/example.md', content: FAKE_AWS_KEY } })).toBeUndefined()
+            expect(before({ tool: 'edit', input: { path: 'src/config.ts', oldString: FAKE_AWS_KEY, newString: 'getEnv().AWS_KEY' } })).toBeUndefined()
             expect(before({ tool: 'read', input: { filePath: 'src/config.ts' } })).toBeUndefined()
             await dispose()
         })
@@ -155,6 +156,8 @@ describe('Pi 확장', () => {
             block: true,
         })
         expect(toolCall({ toolName: 'write', input: { path: 'docs/example.md', content: FAKE_AWS_KEY } })).toBeUndefined()
+        const edits = [{ oldText: FAKE_AWS_KEY, newText: 'getEnv().AWS_KEY' }]
+        expect(toolCall({ toolName: 'edit', input: { path: 'src/config.ts', edits } })).toBeUndefined()
     })
 
     test('편집 결과에 컨벤션 위반을 덧붙이고 PROCESS 는 세션당 한 번만 주입한다', async () => {

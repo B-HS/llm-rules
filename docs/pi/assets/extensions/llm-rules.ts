@@ -25,6 +25,7 @@ const CODE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mts', '.cts'])
 const DOCUMENT_EXTENSIONS = new Set(['.md', '.mdx', '.txt'])
 const ENV_EXAMPLE_FILE = '.env.example'
 const PRIVATE_KEY_FILE_NAMES = new Set(['id_rsa'])
+const PREVIOUS_TEXT_KEY = 'oldText'
 const PRETTIER_RELATIVE_PATH = 'node_modules/.bin/prettier'
 const PRETTIER_TIMEOUT_MS = 30_000
 const MAX_PENDING_PROCESS_ITEMS = 4
@@ -39,9 +40,9 @@ const BACKEND_PATH_PATTERN = /(^|\/)(service|route|compose|dto|server)\//
 const DEFAULT_EXPORT_ALLOWED_PATH_PATTERN = /(page\.tsx|layout\.tsx|route\.ts)$|(^|\/)(app|pages)\//
 
 const SECRET_PATTERNS = [
-    { label: 'AWS Access Key', pattern: /AKIA[0-9A-Z]{16}/ },
-    { label: 'GitHub token', pattern: /gh[pousr]_[A-Za-z0-9]{30,}/ },
-    { label: 'API secret key (sk-)', pattern: /sk-[A-Za-z0-9]{20,}/ },
+    { label: 'AWS Access Key', pattern: /\b(AKIA|ASIA)[0-9A-Z]{16}\b/ },
+    { label: 'GitHub token', pattern: /gh[pousr]_[A-Za-z0-9]{30,}|ghs_[0-9]+_eyJ[A-Za-z0-9_-]{10,}|github_pat_[A-Za-z0-9_]{30,}/ },
+    { label: 'API secret key (sk-)', pattern: /\bsk-([A-Za-z0-9]{20,}|(proj|svcacct|admin|ant|or)-[A-Za-z0-9_-]{20,})/ },
     { label: 'Private key block', pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
     { label: 'Slack token', pattern: /xox[baprs]-[A-Za-z0-9-]{10,}/ },
 ]
@@ -91,10 +92,10 @@ const LINT_RULES: LintRule[] = [
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
-const collectStrings = (value: unknown): string[] => {
+const collectWrittenTexts = (value: unknown): string[] => {
     if (typeof value === 'string') return [value]
-    if (Array.isArray(value)) return value.flatMap(collectStrings)
-    if (isRecord(value)) return Object.values(value).flatMap(collectStrings)
+    if (Array.isArray(value)) return value.flatMap(collectWrittenTexts)
+    if (isRecord(value)) return Object.entries(value).flatMap(([key, entry]) => (key === PREVIOUS_TEXT_KEY ? [] : collectWrittenTexts(entry)))
     return []
 }
 
@@ -123,7 +124,7 @@ const findShellViolation = (command: string) => {
 }
 
 const findSecretLabel = (input: unknown) => {
-    const texts = collectStrings(input)
+    const texts = collectWrittenTexts(input)
     return SECRET_PATTERNS.find(({ pattern }) => texts.some((text) => pattern.test(text)))?.label
 }
 

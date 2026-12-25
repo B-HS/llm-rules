@@ -34,9 +34,9 @@ const PATCH_TARGET_PATTERN = /^\*\*\* (?:Add|Update) File: (.+)$/m
 const PATCH_MOVE_PATTERN = /^\*\*\* Move to: (.+)$/m
 
 const SECRET_PATTERNS = [
-    { label: 'AWS Access Key', pattern: /AKIA[0-9A-Z]{16}/ },
-    { label: 'GitHub token', pattern: /gh[pousr]_[A-Za-z0-9]{30,}/ },
-    { label: 'API secret key (sk-)', pattern: /sk-[A-Za-z0-9]{20,}/ },
+    { label: 'AWS Access Key', pattern: /\b(AKIA|ASIA)[0-9A-Z]{16}\b/ },
+    { label: 'GitHub token', pattern: /gh[pousr]_[A-Za-z0-9]{30,}|ghs_[0-9]+_eyJ[A-Za-z0-9_-]{10,}|github_pat_[A-Za-z0-9_]{30,}/ },
+    { label: 'API secret key (sk-)', pattern: /\bsk-([A-Za-z0-9]{20,}|(proj|svcacct|admin|ant|or)-[A-Za-z0-9_-]{20,})/ },
     { label: 'Private key block', pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
     { label: 'Slack token', pattern: /xox[baprs]-[A-Za-z0-9-]{10,}/ },
 ]
@@ -103,11 +103,6 @@ const getTargetPath = (input: unknown) => {
     return PATH_KEYS.map((key) => input[key]).find((value): value is string => typeof value === 'string')
 }
 
-const findSecretLabel = (input: unknown) => {
-    const texts = collectStrings(input)
-    return SECRET_PATTERNS.find(({ pattern }) => texts.some((text) => pattern.test(text)))?.label
-}
-
 const pickPatchLines = (section: string, marker: string) =>
     section
         .split('\n')
@@ -115,22 +110,30 @@ const pickPatchLines = (section: string, marker: string) =>
         .map((line) => line.slice(marker.length))
         .join('\n')
 
-const parsePatch = (patchText: string): FileEdit[] =>
-    patchText.split(PATCH_SECTION_PATTERN).flatMap((section) => {
+const parsePatch = (patchText: string): FileEdit[] => {
+    const edits = patchText.split(PATCH_SECTION_PATTERN).flatMap((section) => {
         const path = (PATCH_MOVE_PATTERN.exec(section) ?? PATCH_TARGET_PATTERN.exec(section))?.[1].trim()
         return path ? [{ path, written: pickPatchLines(section, '+'), previous: pickPatchLines(section, '-') }] : []
     })
+    return edits.length > 0 ? edits : [{ path: '', written: patchText, previous: '' }]
+}
 
 const getFileEdits = (input: unknown): FileEdit[] => {
     if (!isRecord(input)) return []
     if (typeof input.patchText === 'string') return parsePatch(input.patchText)
-    const path = getTargetPath(input)
-    if (!path) return []
+    const path = getTargetPath(input) ?? ''
     const written = Object.entries(input)
         .filter(([key]) => key !== PREVIOUS_TEXT_KEY && !PATH_KEYS.includes(key))
         .flatMap(([, value]) => collectStrings(value))
         .join('\n')
     return [{ path, written, previous: collectStrings(input[PREVIOUS_TEXT_KEY]).join('\n') }]
+}
+
+const findSecretLabel = (input: unknown) => {
+    const texts = getFileEdits(input)
+        .filter(({ path }) => !DOCUMENT_EXTENSIONS.has(extname(path)))
+        .map(({ written }) => written)
+    return SECRET_PATTERNS.find(({ pattern }) => texts.some((text) => pattern.test(text)))?.label
 }
 
 const getAddedText = ({ written, previous }: FileEdit, replacedContent: string) => {
@@ -204,7 +207,6 @@ export default {
             ctx.tool.hook('execute.before', (event) => {
                 if (!EDIT_TOOLS.has(event.tool)) return
                 const targetPath = getTargetPath(event.input)
-                if (targetPath && DOCUMENT_EXTENSIONS.has(extname(targetPath))) return
                 const secretLabel = findSecretLabel(event.input)
                 if (secretLabel)
                     throw new Error(
