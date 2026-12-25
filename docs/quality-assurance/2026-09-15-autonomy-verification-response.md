@@ -29,7 +29,7 @@
 - 남는 형태
     - Claude Code: 따옴표로 감싼 `"+main"`, `-vf` 처럼 다른 짧은 옵션과 묶인 `f`, `git push origin :브랜치`. 일반 push 허용 규칙에 걸려 그대로 실행된다. `git -C <경로> push --force` 는 맞는 규칙이 없어 권한 모드가 정한다. auto 모드의 분류기는 force push 를 기본으로 막는다.
     - Codex: `main` · `master` · `develop` · `HEAD` 가 아닌 브랜치 뒤의 force 옵션과 `+브랜치`, `origin` · `upstream` 이 아닌 원격, `--force-with-lease=<값>`, `git push -v origin main --force` 처럼 다른 옵션이 먼저 오는 형태, `git push origin :브랜치`, `main` · `master` · `develop` · `HEAD` 가 아닌 브랜치 뒤의 `--delete` · `-d`, `git push -u origin -d <브랜치>` 처럼 다른 옵션이 먼저 오는 삭제. 일반 push 허용 규칙에 걸려 그대로 실행된다. `git -C <경로> push --force` 는 맞는 규칙이 없어 샌드박스와 승인 정책을 따른다.
-    - OpenCode: `-vf`, `git -C <경로> push`, `/usr/bin/git`, `bash -c` 로 부르는 형태. 프로젝트 설정이 shell 을 모두 허용하면 전역 거부도 풀린다.
+    - OpenCode: `-vf`, `git -C <경로> push`, `/usr/bin/git`, `bash -c` 로 부르는 형태. 프로젝트 설정이 shell 을 모두 허용하면 원격 브랜치 삭제 확인은 풀리고, 전역에 설치한 force push 거부는 유지된다.
 - 막지 않기로 한 것: `git commit --amend` 는 로컬에서 되돌릴 수 있고, 이미 push 한 커밋이면 force push 금지에서 멈춘다.
 - 현재 방어: 룰 문장이 모든 형태를 금지한다. 원격의 브랜치 보호는 사용자가 따로 설정한 브랜치에만 효과가 있다.
 - 최소 재현: `codex execpolicy check --pretty --rules docs/codex/assets/rules/llm-rules.rules -- git push origin feature/x --force` 가 `allow` 를 낸다. Claude Code 와 OpenCode 의 판정은 `scripts/permissions.test.ts` 가 검사한다.

@@ -98,7 +98,30 @@ const installInstructions = async () => {
 
 const toRuleKey = (rule: unknown) => (isRecord(rule) ? `${String(rule.action)}\u0000${String(rule.resource)}\u0000${String(rule.effect)}` : '')
 
+const toRules = (value: unknown) => (Array.isArray(value) ? value : [])
+
+const toPolicyKey = (rule: Record<string, unknown>) =>
+    toRuleKey({ action: 'tool.use', resource: `${String(rule.action)}:${String(rule.resource)}`, effect: rule.effect })
+
 const isDenyRule = (rule: unknown) => isRecord(rule) && rule.effect === 'deny'
+
+const matchesResource = (pattern: string, resource: string) => {
+    const source = pattern
+        .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+        .replaceAll('*', '.*')
+        .replaceAll('?', '.')
+    return new RegExp(`^${source}$`, 's').test(resource)
+}
+
+const findBlockedExceptions = (rules: unknown[], policies: unknown[]) =>
+    rules
+        .filter((rule) => isRecord(rule) && rule.effect === 'allow')
+        .map((rule) => `${String(rule.action)}:${String(rule.resource)}`)
+        .filter((resource) =>
+            isDenyRule(
+                policies.findLast((policy) => isRecord(policy) && policy.action === 'tool.use' && matchesResource(String(policy.resource), resource)),
+            ),
+        )
 
 const mergePermissionRules = (currentRules: unknown[], templateRules: unknown[]) =>
     templateRules.reduce<unknown[]>((merged, rule, index) => {
@@ -119,16 +142,26 @@ const installConfig = async () => {
     const currentText = await readTextIfExists(configPath)
     const strippedText = stripJsonComments(currentText)
     const current = currentText ? parseJsonObject(strippedText, configPath) : { $schema: 'https://opencode.ai/config.json' }
-    const currentRules = Array.isArray(current.permissions) ? current.permissions : []
-    const templateRules = Array.isArray(template.permissions) ? template.permissions : []
+    const templatePolicies = toRules(template.policies)
+    const policyKeys = new Set(templatePolicies.map(toRuleKey))
+    const currentPolicies = toRules(current.policies)
+    const userPolicyStart = currentPolicies.findIndex((rule) => !policyKeys.has(toRuleKey(rule)))
+    const policies = [...templatePolicies, ...(userPolicyStart === -1 ? [] : currentPolicies.slice(userPolicyStart))]
+    const keptRules = toRules(current.permissions).filter((rule) => !isRecord(rule) || rule.action === 'shell' || !policyKeys.has(toPolicyKey(rule)))
     const next = {
         ...current,
         formatter: current.formatter ?? template.formatter,
-        permissions: mergePermissionRules(currentRules, templateRules),
+        permissions: mergePermissionRules(keptRules, toRules(template.permissions)),
+        policies,
     }
+    const blockedExceptions = findBlockedExceptions(keptRules, policies)
+    if (blockedExceptions.length > 0)
+        warn(
+            `permissions 의 허용 규칙(${blockedExceptions.join(', ')})은 policies 의 거부를 풀지 못합니다. 계속 쓰려면 policies 끝에 tool.use allow 로 옮기세요.`,
+        )
     const nextText = `${JSON.stringify(next, null, 2)}\n`
     if (options.isDryRun) {
-        log(`config: ${configPath} 에 permissions · formatter 병합 예정`)
+        log(`config: ${configPath} 에 permissions · policies · formatter 병합 예정`)
         return
     }
     if (currentText && JSON.stringify(parseJsonObject(strippedText, configPath)) === JSON.stringify(next)) {

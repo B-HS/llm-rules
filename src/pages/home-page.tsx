@@ -41,7 +41,7 @@ const DELIVERY_LAYERS = [
     { label: '반복 절차', values: ['Commands', 'Skills', 'Skills · Commands', 'Skills'] },
     { label: '응답 형식', values: ['Output Style', 'AGENTS.md', 'AGENTS.md', 'AGENTS.md'] },
     { label: '위임', values: ['Workflow (요청 시)', 'Custom Agents (요청 시)', 'Subagents (요청 시)', '직접 수행'] },
-    { label: '강제 계층', values: ['Hooks · Permissions', 'Hooks · Execpolicy', 'Permissions · Plugin', 'Extension'] },
+    { label: '강제 계층', values: ['Hooks · Permissions', 'Hooks · Execpolicy', 'Permissions · Policies · Plugin', 'Extension'] },
 ]
 
 const WORKFLOW_EXAMPLE = `await parallel([

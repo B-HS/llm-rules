@@ -404,7 +404,7 @@ describe('OpenCode 설치기', () => {
             expect(config.model).toBe('openai/sample#high')
             expect(config.formatter).toBe(true)
             expect(rules[0]).toEqual({ action: 'shell', resource: 'git status *', effect: 'allow' })
-            expect(rules).toContainEqual({ action: 'read', resource: '*.env', effect: 'deny' })
+            expect(config.policies).toContainEqual({ action: 'tool.use', resource: 'read:*.env', effect: 'deny' })
             expect(rules).toContainEqual({ action: 'shell', resource: 'git push *--force*', effect: 'deny' })
 
             const openCodeDir = join(target, '.opencode')
@@ -425,16 +425,27 @@ describe('OpenCode 설치기', () => {
         await withTempRoot(async (root) => {
             const target = await createTarget(root, 'opencode-upgrade')
             const configPath = join(target, '.opencode', 'opencode.jsonc')
+            const userPolicies = [
+                { action: 'tool.use', resource: 'read:*', effect: 'allow' },
+                { action: 'tool.use', resource: 'read:*.env', effect: 'deny' },
+            ]
             const previousRules = [
                 { action: 'shell', resource: 'git push *--force*', effect: 'deny' },
                 { action: 'shell', resource: 'git merge *', effect: 'ask' },
                 { action: 'shell', resource: 'git fetch *', effect: 'allow' },
             ]
             await mkdir(join(target, '.opencode'), { recursive: true })
-            await writeFile(configPath, JSON.stringify({ permissions: previousRules }))
+            const movedRules = [
+                { action: 'read', resource: '*.env', effect: 'deny' },
+                { action: 'edit', resource: '*.env.example', effect: 'allow' },
+            ]
+            await writeFile(configPath, JSON.stringify({ permissions: [...movedRules, ...previousRules], policies: userPolicies }))
 
             await runInstaller(OPENCODE_INSTALLER, ['--target', target, '--config'])
-            const { permissions } = readJsonRecord(await readFileText(configPath))
+            const { permissions, policies } = readJsonRecord(await readFileText(configPath))
+            expect(Array.isArray(policies) ? policies.slice(-2) : []).toEqual(userPolicies)
+            expect(collectStrings(permissions)).not.toContain('*.env')
+            expect(collectStrings(permissions)).not.toContain('*.env.example')
             const resources = (Array.isArray(permissions) ? permissions : []).filter(isRecord).map(({ resource }) => resource)
             const previousResources = previousRules.map(({ resource }) => resource)
             expect(resources.filter((resource) => previousResources.some((previous) => previous === resource))).toEqual(previousResources)

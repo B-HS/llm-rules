@@ -3,8 +3,17 @@ import { describe, expect, test } from 'bun:test'
 
 const DOCS_DIR = resolve(import.meta.dir, '..', 'docs')
 const DECISION_ORDER = ['deny', 'ask', 'allow'] as const
-const PUSH_CASES = {
-    allow: ['git push', 'git push origin main', 'git push -u origin feature/x', 'git push origin main --follow-tags', 'git commit -m "docs: git push --force 금지"'],
+const COMMAND_CASES = {
+    allow: [
+        'git push',
+        'git push origin main',
+        'git push -u origin feature/x',
+        'git push origin main --follow-tags',
+        'git commit -m "docs: git push --force 금지"',
+        'git add src/env.ts',
+        'git add .env.example',
+        'git add apps/web/.env.local.example',
+    ],
     ask: [
         'git push origin --delete feature/x',
         'git push -d origin feature/x',
@@ -22,12 +31,21 @@ const PUSH_CASES = {
         'git push --force-with-lease=main origin main',
         'git push --mirror origin',
         'git push --prune --force origin',
+        'git add .env',
+        'git add -f .env.local',
+        'git add apps/web/.env src/a.ts',
+        'git add apps/web/.env.development.local',
+        'rm -rf build',
+        'rm -fr build',
+        'rm -r -f build',
     ],
 } as const
+const PROTECTED_PATHS = ['.env', 'apps/web/.env.local', 'secrets/token.json', 'certs/server.pem', '.ssh/id_rsa', '.ssh/id_ed25519']
 
 type Decision = (typeof DECISION_ORDER)[number]
 type ClaudeSettings = { permissions: Record<Decision, string[]> }
-type OpenCodeConfig = { permissions: { action: string; resource: string; effect: Decision }[] }
+type OpenCodeRule = { action: string; resource: string; effect: Decision }
+type OpenCodeConfig = { permissions: OpenCodeRule[]; policies: OpenCodeRule[] }
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -47,19 +65,26 @@ const readClaudeSettings = async (): Promise<ClaudeSettings> => Bun.file(join(DO
 
 const readOpenCodeConfig = async (): Promise<OpenCodeConfig> => Bun.file(join(DOCS_DIR, 'opencode', 'assets', 'opencode.json')).json()
 
-describe('push 권한 규칙', () => {
-    test('Claude Code 는 일반 push 만 바로 허용하고 force push 를 위치와 관계없이 거부한다', async () => {
+describe('셸 명령 권한 규칙', () => {
+    test('Claude Code 는 일반 Git 명령만 바로 허용하고 force push 와 .env 스테이징을 거부한다', async () => {
         const { permissions } = await readClaudeSettings()
         const decide = (command: string) => DECISION_ORDER.find((decision) => permissions[decision].some((rule) => matchesClaudeRule(rule, command)))
         for (const decision of DECISION_ORDER)
-            for (const command of PUSH_CASES[decision]) expect(`${command} ${decide(command)}`).toBe(`${command} ${decision}`)
+            for (const command of COMMAND_CASES[decision]) expect(`${command} ${decide(command)}`).toBe(`${command} ${decision}`)
     })
 
     test('OpenCode 는 마지막에 맞은 규칙으로 같은 판정을 낸다', async () => {
         const shellRules = (await readOpenCodeConfig()).permissions.filter(({ action }) => action === 'shell')
         const decide = (command: string) => shellRules.findLast(({ resource }) => matchesOpenCodeRule(resource, command))?.effect ?? 'allow'
         for (const decision of DECISION_ORDER)
-            for (const command of PUSH_CASES[decision]) expect(`${command} ${decide(command)}`).toBe(`${command} ${decision}`)
+            for (const command of COMMAND_CASES[decision]) expect(`${command} ${decide(command)}`).toBe(`${command} ${decision}`)
+    })
+
+    test('OpenCode 의 셸 거부는 프로젝트 설정이 풀지 못하게 policies 에도 있다', async () => {
+        const { permissions, policies } = await readOpenCodeConfig()
+        const deniedCommands = permissions.filter(({ effect }) => effect === 'deny').map(({ action, resource }) => `${action}:${resource}`)
+        const deniedPolicies = policies.filter(({ effect }) => effect === 'deny').map(({ resource }) => resource)
+        expect(deniedPolicies).toEqual(expect.arrayContaining(deniedCommands))
     })
 })
 
@@ -78,6 +103,15 @@ describe('환경 파일 권한 규칙', () => {
             const exceptionIndex = deny.indexOf(`${tool}(!.env.example)`)
             const lastDenyIndex = deny.findLastIndex((rule) => rule.startsWith(`${tool}(./`) && rule.includes('.env'))
             expect(exceptionIndex).toBeGreaterThan(lastDenyIndex)
+        }
+    })
+
+    test('OpenCode 의 policies 는 환경 파일과 키 파일을 거부하고 .env.example 은 연다', async () => {
+        const { policies } = await readOpenCodeConfig()
+        const decide = (resource: string) => policies.findLast((policy) => matchesWildcard(policy.resource, resource))?.effect ?? 'allow'
+        for (const tool of ['read', 'edit']) {
+            for (const path of PROTECTED_PATHS) expect(`${path} ${decide(`${tool}:${path}`)}`).toBe(`${path} deny`)
+            expect(decide(`${tool}:apps/web/.env.example`)).toBe('allow')
         }
     })
 })

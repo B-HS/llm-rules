@@ -67,7 +67,7 @@ const [callers, draft] = await parallel([
 | 응답 형식 | Output Style | `AGENTS.md` | `AGENTS.md` | `AGENTS.md` |
 | 위임 | Workflow (요청 시) | Custom Agents (요청 시) | Subagents (요청 시) | 직접 수행 |
 | 외부 모델 위임 | workflow 에이전트 (opencode · agy, 요청 시) | - | - | - |
-| 강제 계층 | Hooks · Permissions | Hooks · Execpolicy | Permissions · Plugin | Extension |
+| 강제 계층 | Hooks · Permissions | Hooks · Execpolicy | Permissions · Policies · Plugin | Extension |
 
 상세 구성과 변경 근거는 각 에디션 문서에 있습니다: [Claude Code](./docs/claudecode/index.md) · [Codex](./docs/codex/index.md) · [OpenCode](./docs/opencode/index.md) · [Pi](./docs/pi/index.md)
 

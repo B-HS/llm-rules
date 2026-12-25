@@ -25,25 +25,28 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/B-HS/llm-rules/main/inst
 | `commands` | `~/.config/opencode/commands/llm-rules/` | `/llm-rules/<이름>` 으로 Skill 을 불러오는 커맨드 10종 |
 | `agents` | `~/.config/opencode/agents/llm-rules/` | `llm-rules/*` subagent 11종. 모델을 지정하지 않아 세션 모델을 물려받는다 |
 | `plugin` | `~/.config/opencode/plugins/llm-rules/index.ts` | 시크릿 차단, 편집 후 lint 피드백, 진행 중인 PROCESS 작업 주입 |
-| `config` | `~/.config/opencode/opencode.jsonc` | `permissions` 규칙과 `formatter` |
+| `config` | `~/.config/opencode/opencode.jsonc` | `permissions` · `policies` 규칙과 `formatter` |
 
 ## 설치기가 다루는 기존 상태
 
 - `AGENTS.md` 가 심볼릭 링크이면 링크 대상은 건드리지 않고 실제 파일로 교체한다. V2 는 `AGENTS.md` 만 읽고 `CLAUDE.md` 를 대신 읽지 않는다 ([Instructions](https://opencode.ai/docs/instructions/)).
-- `opencode.jsonc` 는 기존 값을 보존하고 없는 권한 규칙만 더한다. OpenCode 는 나중에 맞은 규칙을 쓰므로 거부 규칙은 맨 뒤에, 승인 · 허용 규칙은 기존 거부 규칙보다 앞에 넣는다. 주석은 병합하면서 제거되므로 `.bak` 를 남긴다.
+- `opencode.jsonc` 는 기존 값을 보존하고 없는 규칙만 더한다. OpenCode 는 나중에 맞은 규칙을 쓰므로 `permissions` 의 거부 규칙은 맨 뒤에, 승인 · 허용 규칙은 기존 거부 규칙보다 앞에 넣는다. `policies` 는 llm-rules 규칙을 앞에, 사용자가 적은 규칙을 뒤에 둔다. 주석은 병합하면서 제거되므로 `.bak` 를 남긴다.
+- 이전 버전이 `permissions` 에 넣은 파일 접근 규칙은 `policies` 로 옮긴다. `permissions` 에 직접 적은 `.env` · `secrets/` · 키 파일 · `rm -rf` 의 허용은 `policies` 의 거부를 풀지 못한다. 설치기가 해당하는 규칙을 알려 주며, 계속 쓰려면 `policies` 끝에 `tool.use` allow 로 적는다.
 - `~/.claude/skills` 나 `~/.agents/skills` 에 같은 ID 의 Skill 이 있어도 `~/.config/opencode/skills` 가 우선한다 ([Skills](https://opencode.ai/docs/skills/)).
 
 ## 강제 계층
 
 | 대상 | 수단 |
 | --- | --- |
-| `.env` · `.env.*` · `secrets/` · 키 파일 읽기와 편집 | `permissions` deny (`.env.example` 은 허용) |
-| `git push` 의 `--force` · `-f` · `+브랜치` · `--mirror`, `rm -rf` | `permissions` deny |
+| 파일 도구로 `.env` · `.env.*` · `secrets/` · 키 파일 읽기와 편집 | `policies` deny (`.env.example` 은 제외). `grep` 도구와 셸 명령은 막지 않는다 |
+| `git push` 의 `--force` · `-f` · `+브랜치` · `--mirror`, `rm -rf`, `.env` 파일의 `git add` | `permissions` · `policies` deny |
 | `git merge` · `git rebase`, 원격 브랜치 삭제 | `permissions` ask |
 | subagent 의 `git add` · `commit` · `push`, reviewer 의 편집 | agent 별 `permissions` deny ([Agents](https://opencode.ai/docs/agents/)) |
 | 코드에 쓰는 시크릿 패턴 | 플러그인 `execute.before` 가 도구 호출을 거부 |
 | 편집 후 포맷 | 내장 `formatter` ([Formatters](https://opencode.ai/docs/formatters/)) |
 | 컨벤션 lint | 플러그인 `execute.after` 가 편집이 새로 넣은 줄의 위반을 도구 결과에 덧붙임 |
+
+전역에 설치하면 `policies` 의 거부는 프로젝트 설정의 허용으로 풀리지 않는다. `--project` 로 설치하면 그 레포 루트의 `opencode.json` 이 우선한다 ([Policies](https://opencode.ai/docs/policies/)).
 
 ## 확인
 
