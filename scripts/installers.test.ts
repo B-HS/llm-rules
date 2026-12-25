@@ -417,6 +417,28 @@ describe('OpenCode 설치기', () => {
             expect(await readFileText(join(target, '.opencode', 'opencode.jsonc'))).toBe(configText)
         })
     })
+
+    test('이전 버전의 권한 규칙 위에 설치해도 force push 거부가 삭제 승인보다 나중에 온다', async () => {
+        await withTempRoot(async (root) => {
+            const target = await createTarget(root, 'opencode-upgrade')
+            const configPath = join(target, '.opencode', 'opencode.jsonc')
+            const previousRules = [
+                { action: 'shell', resource: 'git push *--force*', effect: 'deny' },
+                { action: 'shell', resource: 'git merge *', effect: 'ask' },
+                { action: 'shell', resource: 'git fetch *', effect: 'allow' },
+            ]
+            await mkdir(join(target, '.opencode'), { recursive: true })
+            await writeFile(configPath, JSON.stringify({ permissions: previousRules }))
+
+            await runInstaller(OPENCODE_INSTALLER, ['--target', target, '--config'])
+            const { permissions } = readJsonRecord(await readFileText(configPath))
+            const resources = (Array.isArray(permissions) ? permissions : []).filter(isRecord).map(({ resource }) => resource)
+            const previousResources = previousRules.map(({ resource }) => resource)
+            expect(resources.filter((resource) => previousResources.some((previous) => previous === resource))).toEqual(previousResources)
+            expect(resources.indexOf('git push *--prune*')).toBeLessThan(resources.indexOf('git push *--force*'))
+            expect(resources.indexOf('git push * +*')).toBeGreaterThan(resources.indexOf('git fetch *'))
+        })
+    })
 })
 
 describe('Pi 설치기', () => {

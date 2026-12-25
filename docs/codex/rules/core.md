@@ -84,7 +84,7 @@
 - 언어와 스타일은 `git log --oneline -30` 의 히스토리를 따른다. 히스토리가 없으면 한국어 명사형 종결(`~추가`)을 쓴다. 섞여 있으면 묻고 결정을 `docs/acknowledge` 에 기록한다.
 - 커밋 하나는 독립적으로 되돌릴 수 있는 논리 단위 하나다. 한 번에 한 커밋분만 파일을 지정해 스테이징하고(`git add -A` · `git add .` 금지), `git status` 와 staged diff 를 확인한 뒤 커밋한다.
 - author 는 사용자 단독이다. `Co-Authored-By` · `Generated with` · 세션 링크 같은 AI 서명과 트레일러를 넣지 않는다.
-- force push 는 `--force-with-lease` 를 포함해 하지 않는다. 브랜치는 요청이나 저장소 정책이 있을 때만 만든다.
+- force push 는 `--force-with-lease` · `--mirror` · `+브랜치` 를 포함해, 권한 규칙에 걸리지 않는 형태라도 하지 않는다. 브랜치는 요청이나 저장소 정책이 있을 때만 만든다.
 
 ## 보안
 

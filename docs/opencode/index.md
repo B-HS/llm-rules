@@ -30,7 +30,7 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/B-HS/llm-rules/main/inst
 ## 설치기가 다루는 기존 상태
 
 - `AGENTS.md` 가 심볼릭 링크이면 링크 대상은 건드리지 않고 실제 파일로 교체한다. V2 는 `AGENTS.md` 만 읽고 `CLAUDE.md` 를 대신 읽지 않는다 ([Instructions](https://opencode.ai/docs/instructions/)).
-- `opencode.jsonc` 는 기존 값을 보존하고 없는 권한 규칙만 뒤에 덧붙인다. 주석은 병합하면서 제거되므로 `.bak` 를 남긴다.
+- `opencode.jsonc` 는 기존 값을 보존하고 없는 권한 규칙만 더한다. OpenCode 는 나중에 맞은 규칙을 쓰므로 거부 규칙은 맨 뒤에, 승인 · 허용 규칙은 기존 거부 규칙보다 앞에 넣는다. 주석은 병합하면서 제거되므로 `.bak` 를 남긴다.
 - `~/.claude/skills` 나 `~/.agents/skills` 에 같은 ID 의 Skill 이 있어도 `~/.config/opencode/skills` 가 우선한다 ([Skills](https://opencode.ai/docs/skills/)).
 
 ## 강제 계층
@@ -38,8 +38,8 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/B-HS/llm-rules/main/inst
 | 대상 | 수단 |
 | --- | --- |
 | `.env` · `.env.*` · `secrets/` · 키 파일 읽기와 편집 | `permissions` deny (`.env.example` 은 허용) |
-| `git push --force` 계열, `rm -rf` | `permissions` deny |
-| `git merge` · `git rebase` | `permissions` ask |
+| `git push` 의 `--force` · `-f` · `+브랜치` · `--mirror`, `rm -rf` | `permissions` deny |
+| `git merge` · `git rebase`, 원격 브랜치 삭제 | `permissions` ask |
 | subagent 의 `git add` · `commit` · `push`, reviewer 의 편집 | agent 별 `permissions` deny ([Agents](https://opencode.ai/docs/agents/)) |
 | 코드에 쓰는 시크릿 패턴 | 플러그인 `execute.before` 가 도구 호출을 거부 |
 | 편집 후 포맷 | 내장 `formatter` ([Formatters](https://opencode.ai/docs/formatters/)) |

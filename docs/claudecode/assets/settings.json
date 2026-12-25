@@ -25,6 +25,11 @@
         "ask": [
             "Bash(git merge:*)",
             "Bash(git rebase:*)",
+            "Bash(git push *--delete*)",
+            "Bash(git push -d *)",
+            "Bash(git push * -d *)",
+            "Bash(git push * -d)",
+            "Bash(git push *--prune*)",
             "Bash(npm install:*)",
             "Bash(npm i:*)",
             "Bash(pnpm add:*)",
@@ -35,16 +40,21 @@
             "Read(./.env.*)",
             "Read(./**/.env)",
             "Read(./**/.env.*)",
+            "Read(!.env.example)",
             "Read(./secrets/**)",
             "Edit(./.env)",
             "Edit(./.env.*)",
+            "Edit(!.env.example)",
             "Edit(./secrets/**)",
             "Bash(rm -rf:*)",
             "Bash(git add .env:*)",
-            "Bash(git push --force:*)",
-            "Bash(git push -f:*)",
-            "Bash(git push --force-with-lease:*)",
-            "Bash(git push --force-if-includes:*)"
+            "Bash(git push *--force*)",
+            "Bash(git push -f*)",
+            "Bash(git push * -f*)",
+            "Bash(git push -uf*)",
+            "Bash(git push * -uf*)",
+            "Bash(git push * +*)",
+            "Bash(git push *--mirror*)"
         ]
     },
     "hooks": {

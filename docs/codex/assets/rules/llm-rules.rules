@@ -5,11 +5,77 @@ prefix_rule(
     match = ["rm -rf build"],
 )
 
+FORCE_FLAGS = ["--force", "-f", "--force-with-lease", "--force-if-includes", "-uf", "-fu", "--mirror"]
+DELETE_FLAGS = ["--delete", "-d", "--prune"]
+UPSTREAM_FLAGS = ["-u", "--set-upstream"]
+REMOTES = ["origin", "upstream"]
+SHARED_BRANCHES = ["main", "master", "develop", "HEAD"]
+FORCE_PUSH_REASON = "force push는 모든 형태에서 금지입니다. 이력 재작성이 필요하면 사용자와 방향을 정하세요."
+DELETE_PUSH_REASON = "원격 브랜치를 지우기 전에 승인을 확인합니다."
+
 prefix_rule(
-    pattern = ["git", "push", ["--force", "-f", "--force-with-lease", "--force-if-includes"]],
+    pattern = ["git", "push", FORCE_FLAGS],
     decision = "forbidden",
-    justification = "force push는 모든 형태에서 금지입니다.",
-    match = ["git push --force origin main", "git push -f origin main", "git push --force-with-lease origin main"],
+    justification = FORCE_PUSH_REASON,
+    match = ["git push --force origin main", "git push -f origin main", "git push --force-with-lease origin main", "git push -uf origin main", "git push --mirror"],
+)
+
+prefix_rule(
+    pattern = ["git", "push", REMOTES, FORCE_FLAGS],
+    decision = "forbidden",
+    justification = FORCE_PUSH_REASON,
+    match = ["git push origin --force main"],
+)
+
+prefix_rule(
+    pattern = ["git", "push", REMOTES, SHARED_BRANCHES, FORCE_FLAGS],
+    decision = "forbidden",
+    justification = FORCE_PUSH_REASON,
+    match = ["git push origin main --force", "git push origin HEAD -f"],
+    not_match = ["git push origin main", "git push origin main --follow-tags"],
+)
+
+prefix_rule(
+    pattern = ["git", "push", REMOTES, ["+main", "+master", "+develop", "+HEAD"]],
+    decision = "forbidden",
+    justification = FORCE_PUSH_REASON,
+    match = ["git push origin +main"],
+)
+
+prefix_rule(
+    pattern = ["git", "push", UPSTREAM_FLAGS, FORCE_FLAGS],
+    decision = "forbidden",
+    justification = FORCE_PUSH_REASON,
+    match = ["git push -u --force origin main"],
+)
+
+prefix_rule(
+    pattern = ["git", "push", UPSTREAM_FLAGS, REMOTES, SHARED_BRANCHES, FORCE_FLAGS],
+    decision = "forbidden",
+    justification = FORCE_PUSH_REASON,
+    match = ["git push -u origin main --force"],
+    not_match = ["git push -u origin main"],
+)
+
+prefix_rule(
+    pattern = ["git", "push", DELETE_FLAGS],
+    decision = "prompt",
+    justification = DELETE_PUSH_REASON,
+    match = ["git push --delete origin feature/x"],
+)
+
+prefix_rule(
+    pattern = ["git", "push", REMOTES, DELETE_FLAGS],
+    decision = "prompt",
+    justification = DELETE_PUSH_REASON,
+    match = ["git push origin --delete feature/x", "git push origin -d feature/x"],
+)
+
+prefix_rule(
+    pattern = ["git", "push", REMOTES, SHARED_BRANCHES, DELETE_FLAGS],
+    decision = "prompt",
+    justification = DELETE_PUSH_REASON,
+    match = ["git push origin main --delete"],
 )
 
 prefix_rule(

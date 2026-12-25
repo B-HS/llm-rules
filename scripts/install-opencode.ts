@@ -98,6 +98,17 @@ const installInstructions = async () => {
 
 const toRuleKey = (rule: unknown) => (isRecord(rule) ? `${String(rule.action)}\u0000${String(rule.resource)}\u0000${String(rule.effect)}` : '')
 
+const isDenyRule = (rule: unknown) => isRecord(rule) && rule.effect === 'deny'
+
+const mergePermissionRules = (currentRules: unknown[], templateRules: unknown[]) =>
+    templateRules.reduce<unknown[]>((merged, rule, index) => {
+        const mergedKeys = merged.map(toRuleKey)
+        if (mergedKeys.includes(toRuleKey(rule))) return merged
+        const laterDenyKeys = templateRules.slice(index + 1).filter(isDenyRule).map(toRuleKey)
+        const insertIndex = isDenyRule(rule) ? -1 : mergedKeys.findIndex((key) => laterDenyKeys.includes(key))
+        return insertIndex === -1 ? [...merged, rule] : merged.toSpliced(insertIndex, 0, rule)
+    }, currentRules)
+
 const installConfig = async () => {
     const existingChecks = await Promise.all(CONFIG_FILE_NAMES.map((name) => pathExists(join(location.configDir, name))))
     const configPath = join(location.configDir, CONFIG_FILE_NAMES.find((_name, index) => existingChecks[index]) ?? CONFIG_FILE_NAMES[0])
@@ -106,12 +117,11 @@ const installConfig = async () => {
     const strippedText = stripJsonComments(currentText)
     const current = currentText ? parseJsonObject(strippedText, configPath) : { $schema: 'https://opencode.ai/config.json' }
     const currentRules = Array.isArray(current.permissions) ? current.permissions : []
-    const currentRuleKeys = new Set(currentRules.map(toRuleKey))
     const templateRules = Array.isArray(template.permissions) ? template.permissions : []
     const next = {
         ...current,
         formatter: current.formatter ?? template.formatter,
-        permissions: [...currentRules, ...templateRules.filter((rule) => !currentRuleKeys.has(toRuleKey(rule)))],
+        permissions: mergePermissionRules(currentRules, templateRules),
     }
     const nextText = `${JSON.stringify(next, null, 2)}\n`
     if (options.isDryRun) {

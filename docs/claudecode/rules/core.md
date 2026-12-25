@@ -75,7 +75,7 @@
 - 커밋 하나는 독립적으로 되돌릴 수 있는 논리 단위 하나다. 관련 구현·테스트·문서를 함께 두고, 동작하지 않는 중간 상태는 커밋하지 않는다.
 - 한 번에 한 커밋분만 파일을 지정해 스테이징한다. `git add -A` · `git add .` 는 의도하지 않은 파일이 섞이므로 쓰지 않는다. `git status` 와 staged diff 를 확인한 뒤 커밋한다.
 - author 는 사용자 단독이다. `Co-Authored-By` · `Generated with` · 세션 링크 같은 AI 서명과 트레일러를 넣지 않는다.
-- force push(`--force` · `-f` · `--force-with-lease` · `--force-if-includes`)는 하지 않는다. 이력 재작성이 필요하면 사용자와 방향을 정한다.
+- force push(`--force` · `-f` · `--force-with-lease` · `--force-if-includes` · `--mirror` · `+브랜치`)는 권한 규칙에 걸리지 않는 형태라도 하지 않는다. 이력 재작성이 필요하면 사용자와 방향을 정한다.
 - 브랜치는 사용자가 요청했거나 저장소 정책이 요구할 때만 `<type>/<요약>` kebab-case 로 만든다. 그 외에는 현재 브랜치에서 진행한다.
 - 시크릿, 빌드 산출물(`dist/` · `node_modules/`), 키 파일은 커밋하지 않는다.
 
