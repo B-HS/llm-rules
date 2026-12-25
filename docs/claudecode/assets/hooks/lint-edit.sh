@@ -1,22 +1,16 @@
 #!/usr/bin/env bash
-# lint-edit.sh — PostToolUse(Edit|Write|MultiEdit)
-# 편집은 이미 끝났으므로 차단(exit 2)은 무시된다 → JSON {"decision":"block"} 로 Claude 에게 수정을 요구하거나,
-# systemMessage 로 경고한다. 대상이 TS/JS 가 아니면 즉시 no-op.
-# common §1·§2·§3·§6·§7 / comments §1 / frontend §4 / backend §6.1·§14 를 어휘적으로 검사.
 set -uo pipefail
 
 command -v jq >/dev/null 2>&1 || exit 0
 
 input="$(cat)"
-file="$(printf '%s' "$input" | jq -r '.tool_input.file_path // .tool_input.notebook_path // empty' 2>/dev/null)"
-[ -z "$file" ] && exit 0
+file="$(jq -r '.tool_input.file_path // empty' <<< "$input" 2>/dev/null)"
 case "$file" in
-    *.ts | *.tsx | *.js | *.jsx | *.mts | *.cts) : ;;
-    *) exit 0 ;; # 비대상(md/json/css/이미지 등) → no-op
+    *.ts | *.tsx | *.js | *.jsx | *.mts | *.cts) ;;
+    *) exit 0 ;;
 esac
 [ -f "$file" ] || exit 0
 
-# --- 1. Prettier 자동 정렬 (common §2) — best-effort, prettier 나 설정 파일이 없으면 건너뜀 ---
 run_prettier() {
     local prettier_bin="./node_modules/.bin/prettier"
     [ -x "$prettier_bin" ] || prettier_bin="$(command -v prettier)" || return 0
@@ -25,30 +19,45 @@ run_prettier() {
 }
 run_prettier "$file"
 
-content="$(cat "$file")"
+list_changes() {
+    jq -r '
+        [.tool_response | objects | .structuredPatch[]?.lines[]] as $patch
+        | if ($patch | length) > 0 then $patch[]
+          else
+              ((.tool_input.old_string, (.tool_response | objects | .originalFile)) | strings | split("\n")[] | "-" + .),
+              ((.tool_input.content // .tool_input.new_string // "") | split("\n")[] | "+" + .)
+          end' <<< "$input" 2>/dev/null
+}
+
+added="$(list_changes | awk '
+        { text = substr($0, 2); key = text; gsub(/^[[:space:]]+|[[:space:]]+$/, "", key) }
+        /^-/ { known[key] = 1 }
+        /^\+/ { added[++count] = text; keys[count] = key }
+        END { for (i = 1; i <= count; i++) if (!(keys[i] in known)) print added[i] }
+')"
+[ -z "$added" ] && exit 0
+
 hard=()
 soft=()
+has() { grep -Eq -- "$1" <<< "$added"; }
 
-# 코드 라인만 검사 (JSDoc/문자열 오탐을 줄이려고 일부 패턴은 soft 로만 둔다)
-# --- HARD: 명백한 위반 → block ---
-printf '%s' "$content" | grep -Eq '\buse(Callback|Memo)\(' && hard+=("frontend §4: useCallback/useMemo 금지 — React Compiler 에 위임하세요.")
+has '\buse(Callback|Memo)\(' && hard+=("frontend §4: useCallback/useMemo 금지 — React Compiler 에 위임하세요.")
 
 case "$file" in
     *service/* | *route/* | *compose/* | *dto/* | */server/*)
-        printf '%s' "$content" | grep -Eq 'throw[[:space:]]+new[[:space:]]+Error\(' && hard+=("backend §6.1: throw new Error 금지 — createAppError('CODE') 를 쓰세요.")
-        printf '%s' "$content" | grep -Eq 'process\.env\.' && hard+=("backend §14 · security §1: process.env 직접접근 금지 — getEnv() 싱글톤을 쓰세요.")
+        has 'throw[[:space:]]+new[[:space:]]+Error\(' && hard+=("backend §6.1: throw new Error 금지 — createAppError('CODE') 를 쓰세요.")
+        has 'process\.env\.' && hard+=("backend §14 · security §1: process.env 직접접근 금지 — getEnv() 싱글톤을 쓰세요.")
         ;;
 esac
 
-# --- SOFT: 오탐 가능 → 경고만(systemMessage) ---
-printf '%s' "$content" | grep -Eq '^\s*export default' && case "$file" in
-    *page.tsx | *layout.tsx | *route.ts | *app/* | *pages/*) : ;;
-    *) soft+=("common §6: named export 를 기본으로 (default export 는 page/layout 만).") ;;
+case "$file" in
+    *page.tsx | *layout.tsx | *route.ts | *app/* | *pages/*) ;;
+    *) has '^[[:space:]]*export default' && soft+=("common §6: named export 를 기본으로 (default export 는 page/layout 만).") ;;
 esac
-printf '%s' "$content" | grep -Eq '^[[:space:]]*function[[:space:]]|=[[:space:]]*function[[:space:]]*\(' && soft+=("common §3.1: function 키워드 대신 arrow function 을 쓰세요.")
-printf '%s' "$content" | grep -Eq '(^|[^:])//[^/]|/\*[^*]' && ! printf '%s' "$content" | grep -Eq '/\*\*' && soft+=("comments §1: 코드 주석 금지(JSDoc 만 예외). 설명은 docs/ 로.")
-printf '%s' "$content" | grep -Eq '\b(HACK|FIXME|XXX|TODO)\b|@ts-ignore|eslint-disable' && soft+=("근본 원인 해결 원칙: HACK/FIXME/@ts-ignore/eslint-disable — 근본 해결하거나 docs/ 에 기록.")
-printf '%s' "$content" | grep -Eq '\bdangerouslySetInnerHTML\b' && ! printf '%s' "$content" | grep -Eiq 'sanitize|DOMPurify' && soft+=("security §4: dangerouslySetInnerHTML 은 sanitize(DOMPurify) 와 함께만.")
+has '^[[:space:]]*function[[:space:]]|=[[:space:]]*function[[:space:]]*\(' && soft+=("common §3.1: function 키워드 대신 arrow function 을 쓰세요.")
+has '(^|[^:])//[^/]|/\*[^*]' && ! has '/\*\*' && soft+=("comments §1: 코드 주석 금지(JSDoc 만 예외). 설명은 docs/ 로.")
+has '\b(HACK|FIXME|XXX|TODO)\b|@ts-ignore|eslint-disable' && soft+=("근본 원인 해결 원칙: HACK/FIXME/@ts-ignore/eslint-disable — 근본 해결하거나 docs/ 에 기록.")
+has '\bdangerouslySetInnerHTML\b' && ! grep -Eiq 'sanitize|DOMPurify' "$file" && soft+=("security §4: dangerouslySetInnerHTML 은 sanitize(DOMPurify) 와 함께만.")
 
 esc() { printf '%s' "$1" | jq -Rs .; }
 join() { local IFS='; '; echo "$*"; }
