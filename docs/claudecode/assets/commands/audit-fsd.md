@@ -34,8 +34,8 @@ fsd.md §2 매트릭스상 **금지된 방향**(아래 레이어가 위 레이�
 - `tsconfig.json`(또는 `jsconfig.json`)의 `compilerOptions.paths` 를 Read 해 alias 가 레이어와 1:1 매핑되는지 확인합니다(§5). 레이어 alias 누락, 또는 레이어가 아닌데 alias 를 남발한 보조 모듈이 있는지 봅니다.
 
 ## 7. 순환참조 검사 (가능할 때)
-- madge 가 있으면 순환참조를 검사합니다. 인라인 bash 로 시도하세요: !`npx madge --circular --extensions ts,tsx ${ARGUMENTS:-src} 2>/dev/null || echo "madge 미설치 — 건너뜀(npx madge 설치 후 재실행 권장)"`
-- 출력에 순환 사이클이 있으면 fsd.md §1(entities 끼리 순환 주의)·conventions 의 "state→label 맵은 타입 정의 파일에 둔다(역배치 시 런타임 순환)" 관점에서 원인을 짚습니다.
+- `./node_modules/.bin/madge` 가 있으면 `./node_modules/.bin/madge --circular --extensions ts,tsx --ts-config <alias 가 정의된 tsconfig> <점검 대상 경로>` 를 실행합니다. `--ts-config` 를 빼면 `@entities/...` 같은 alias import 를 따라가지 못해 순환을 놓칩니다. 순환을 찾으면 종료 코드가 1 이므로 실패로 보지 않고 출력된 목록을 읽습니다. 설치되어 있지 않으면 새로 내려받지 않고 생략했다고 보고합니다.
+- 순환이 있으면 fsd.md §2(`entities` 끼리의 순환 의존 주의)를 근거로 원인을 짚습니다. 타입이나 상수가 잘못된 파일에 놓여 생긴 순환인지 먼저 봅니다.
 
 ## 8. 결과 보고
 한국어·존댓말·간결하게 분류해 보고합니다.

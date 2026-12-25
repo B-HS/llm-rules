@@ -7,10 +7,9 @@ allowed-tools: Bash, Read, Grep, Glob
 
 ## 1. 변경 범위 파악
 
-- 미커밋 변경(스테이지/워킹) 목록 확인: !`git status --porcelain`
-- 변경된 TS/JS 파일 목록 확인: !`git diff --name-only HEAD -- '*.ts' '*.tsx' '*.js' '*.jsx'`
-- `$ARGUMENTS` 가 있으면 그 범위로 한정한다. 없으면 위 변경 파일 전체가 검증 대상이다.
-- 변경된 TS/JS 가 없으면 검증할 코드가 없다고 담백하게 보고하고 종료한다.
+- 변경 파일 목록(스테이지 · 워킹트리 · 미추적): !`git status --porcelain --untracked-files=all 2>/dev/null || echo "(Git 저장소가 아님)"`
+- `$ARGUMENTS` 가 있으면 그 범위로 한정한다. 없으면 위 변경 파일 전체가 검증 대상이다. TS/JS 뿐 아니라 다른 언어, 설정, 문서도 포함하고 파일 종류에 맞는 검사를 고른다.
+- Git 저장소가 아니거나 이미 커밋해 목록이 비었으면 이번 세션에서 바꾼 파일을 대상으로 한다. 그것도 없으면 검증할 변경이 없다고 보고하고 종료한다.
 
 ## 2. 위험비례 검사 선택
 

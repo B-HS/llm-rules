@@ -14,7 +14,7 @@ allowed-tools: Bash, Read, Grep, Glob
 변경된 파일 목록:
 !`(git diff --name-only HEAD; git diff --name-only --cached; git ls-files --others --exclude-standard) 2>/dev/null || echo "(Git 저장소가 아님)"`
 
-위 목록에서 중복을 제거하고, 그중 `*.ts *.tsx *.js *.jsx *.mts *.cts` 만 점검 대상으로 둡니다. 대상이 없으면 "점검할 TS/JS 변경 없음"으로 보고하고 종료합니다.
+경로를 받았으면 변경 여부와 관계없이 그 경로 아래의 `*.ts *.tsx *.js *.jsx *.mts *.cts` 파일을 모두 점검 대상으로 둡니다. `node_modules` 와 Git 이 무시하는 파일은 뺍니다. 경로를 받지 않았으면 위 목록에서 중복을 제거하고 같은 확장자만 점검 대상으로 둡니다. 대상이 없으면 "점검할 TS/JS 파일 없음"으로 보고하고 종료합니다.
 
 ## 1. 타입체크 (common §1)
 
@@ -24,16 +24,15 @@ allowed-tools: Bash, Read, Grep, Glob
 
 ## 2. Prettier 검사 (common §2)
 
-대상 파일에 대해서만 포맷 위반을 확인합니다(자동 수정하지 않고 `--check` 만):
-!`if [ -x ./node_modules/.bin/prettier ]; then ./node_modules/.bin/prettier --check $(git diff --name-only HEAD; git diff --name-only --cached; git ls-files --others --exclude-standard) 2>&1 | grep -Ei 'warn|\.(ts|tsx|js|jsx|mts|cts)$' | head -50; else echo "prettier 없음 — 건너뜀"; fi`
-
-프로젝트에 Prettier 설정 파일이 없으면 위 결과는 기본값 기준이므로 위반으로 보고하지 않고 생략했다고 적습니다.
+`./node_modules/.bin/prettier` 와 Prettier 설정 파일이 모두 있으면 점검 대상 파일만 `./node_modules/.bin/prettier --check <파일...>` 로 확인합니다. 자동으로 고치지 않습니다. `[warn]` 은 포맷 위반입니다. `[error]` 는 파일을 읽지 못했다는 뜻이므로 통과로 보지 않고 오류를 그대로 보고합니다. 둘 중 하나라도 없으면 생략했다고 적습니다.
 
 ## 3. 금지 패턴 grep — 대상 파일만
 
-각 대상 파일을 `Grep`(또는 Read 통독)으로 아래 패턴을 검사합니다. lint-edit 훅과 동일한 분류(HARD=수정대상 / SOFT=경고)를 따릅니다.
+각 대상 파일을 `Grep`(또는 Read 통독)으로 아래 패턴을 검사합니다. lint-edit 훅의 분류(HARD=수정대상 / SOFT=경고)를 따르고, 훅이 검사하지 않는 `any` 와 `enum` 을 HARD 에 더합니다. 경로를 받지 않았으면 훅처럼 이번 변경이 넣은 줄(`git diff -U0 HEAD` 의 `+` 줄과 새 파일)만 분류하고, 바꾸지 않은 줄의 기존 위반은 수정대상에 넣지 않습니다. 경로를 받았으면 그 경로의 파일 전체를 분류합니다.
 
 ### HARD — 수정대상 (명백한 위반)
+- 명시적 `any` — common §5.4. 정규식 `(:|\b(as|is|readonly)|[<>,|&=(\[])[[:space:]]*any\b`. 주석 · 문자열 속 단어나 `any` 라는 이름의 변수는 제외합니다.
+- `enum` 선언 — common §5.5: `as const` + union 사용. 정규식 `^[[:space:]]*(export[[:space:]]+)?(declare[[:space:]]+)?(const[[:space:]]+)?enum[[:space:]]`. `z.enum` 은 해당하지 않습니다.
 - `useCallback` / `useMemo` 호출 — frontend §4: React Compiler 에 위임. 정규식 `\buse(Callback|Memo)\(`.
 - `throw new Error(` — backend §6.1: `createAppError('CODE')` 사용. **service/route/compose/dto/server 경로**에서만 위반으로 판정.
 - `process.env.` 직접접근 — backend §14 · security §1: `getEnv()` 싱글톤 사용. **service/route/compose/dto/server 경로**에서만 위반으로 판정.
