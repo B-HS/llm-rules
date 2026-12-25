@@ -326,6 +326,25 @@ describe('Claude Code 설치기', () => {
         })
     })
 
+    test('이전 설치기가 넣은 메인 모델 고정만 지우고 사용자가 고른 값은 유지한다', async () => {
+        await withTempRoot(async (root) => {
+            const installWith = async (name: string, settings: JsonRecord) => {
+                const target = await createTarget(root, name)
+                const settingsPath = join(target, '.claude', 'settings.json')
+                await mkdir(join(target, '.claude'), { recursive: true })
+                await writeFile(settingsPath, JSON.stringify(settings))
+                await runInstaller(CLAUDE_INSTALLER, ['--target', target, '--settings', '--hooks'])
+                const { model, effortLevel } = readJsonRecord(await readFileText(settingsPath))
+                return { model, effortLevel }
+            }
+
+            expect(await installWith('fresh', {})).toEqual({ model: undefined, effortLevel: undefined })
+            expect(await installWith('retired-default', { model: 'fable', effortLevel: 'high' })).toEqual({ model: undefined, effortLevel: undefined })
+            expect(await installWith('user-opus', { model: 'opus', effortLevel: 'high' })).toEqual({ model: 'opus', effortLevel: 'high' })
+            expect(await installWith('user-fable', { model: 'fable' })).toEqual({ model: 'fable', effortLevel: undefined })
+        })
+    })
+
     test('위임 스킬과 에이전트 mod 를 skills 폴더에 설치하고 이전 현황 창 mod 를 지운다', async () => {
         await withTempRoot(async (root) => {
             const target = await createTarget(root, 'claude-delegate')

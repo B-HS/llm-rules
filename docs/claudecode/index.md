@@ -36,7 +36,7 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/B-HS/llm-rules/main/inst
 | `commands` | `~/.claude/commands/llm-rules/` · `prepare-new.md` | `/llm-rules:process` · `save-docs` · `log-feedback` · `verify` · `audit-*` · `workflow`, `/prepare-new` |
 | `agents` | `~/.claude/agents/` | workflow 작업자 4종과 reviewer 7종 |
 | `hooks` | `~/.claude/hooks/llm-rules/` | 시크릿 차단, 편집 후 lint, 진행 중인 PROCESS 작업 주입 |
-| `settings` | `~/.claude/settings.json` | 모델·effort, 권한, hook 연결, 커밋 서명 제거 |
+| `settings` | `~/.claude/settings.json` | 권한, hook 연결, 커밋 서명 제거. 메인 모델과 effort 는 바꾸지 않는다 |
 | `skills` | `~/.claude/skills/llm-rules-delegate/` | opencode · agy 위임 스킬과 실행 스크립트. 권한을 좁힌 설정과 macOS 샌드박스에서 외부 모델을 실행한다 |
 | `mods` | `~/.claude/skills/llm-rules-agents/` | opencode · agy 를 workflow 와 Agent 도구에서 쓰는 에이전트로 등록한다 |
 
@@ -67,11 +67,11 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/B-HS/llm-rules/main/inst
 
 | 역할 | 모델 | effort |
 | --- | --- | --- |
-| 메인 세션 | Fable | high |
+| 메인 세션 | 사용자가 고른 모델 | 사용자가 고른 값 |
 | 구현 · 조사 · 검증 · reviewer | Sonnet | high |
 | 보조 판정 | Haiku | high |
 
-룰과 자산에는 모델 이름만 적는다. Claude Code 가 `fable` · `sonnet` · `haiku` 별칭을 현재 버전으로 풀어 준다.
+설치기는 메인 모델과 effort 를 정하지 않는다. `/model` 과 `/effort` 로 고르고, 고르지 않으면 계정의 기본 모델로 시작한다. 이전 설치기가 넣은 `fable` · `high` 고정은 재설치할 때 지운다. 룰과 자산에는 모델 이름만 적으며, Claude Code 가 `sonnet` · `haiku` 별칭을 현재 버전으로 풀어 준다.
 
 ## 확인
 

@@ -35,6 +35,7 @@ const TEMPLATE_HOOK_BASE = '$CLAUDE_PROJECT_DIR/.claude/hooks/llm-rules'
 const RETIRED_HOOK_FILES = ['guard-commit.sh', 'guard-push.sh', 'reinject-rules.sh', 'verify-on-stop.sh']
 const CURRENT_HOOK_FILES = ['lint-edit.sh', 'scan-secrets.sh', 'session-context.sh']
 const MIGRATED_GIT_ASK_PERMISSIONS = ['Bash(git commit:*)', 'Bash(git push:*)']
+const RETIRED_MAIN_SETTINGS = { model: 'fable', effortLevel: 'high' } as const
 const MAX_LOCATION_QUESTIONS = 5
 const ROOT_COMMAND_FILES = ['prepare-new.md']
 const LEGACY_IMPORT_BLOCK_BEGIN = '<!-- BEGIN: rules-convention (managed by rules/scripts/sync-claude-md.ts) -->'
@@ -279,6 +280,15 @@ const mergeHooks = (current: unknown, template: unknown) => {
     return Object.fromEntries(merged.filter(([, entries]) => entries.length > 0))
 }
 
+const removeRetiredMainModel = (settings: Record<string, unknown>, settingsPath: string) => {
+    const { model, effortLevel, ...rest } = settings
+    if (model !== RETIRED_MAIN_SETTINGS.model || effortLevel !== RETIRED_MAIN_SETTINGS.effortLevel) return settings
+    log(
+        `migration: ${settingsPath} 에서 이전 설치기가 넣은 model · effortLevel 제거${options.isDryRun ? ' 예정' : ''}. Fable 을 계속 쓰려면 /model fable 로 다시 고르세요.`,
+    )
+    return rest
+}
+
 const installSettings = async ({ claudeDir, hookCommandBase }: InstallContext) => {
     const settingsPath = join(claudeDir, 'settings.json')
     const templateText = (await Bun.file(join(ASSETS_DIR, 'settings.json')).text()).replaceAll(TEMPLATE_HOOK_BASE, hookCommandBase)
@@ -292,9 +302,7 @@ const installSettings = async ({ claudeDir, hookCommandBase }: InstallContext) =
         )
 
     const next = {
-        ...current,
-        model: template.model,
-        effortLevel: template.effortLevel,
+        ...removeRetiredMainModel(current, settingsPath),
         outputStyle: hasOtherOutputStyle ? current.outputStyle : OUTPUT_STYLE_NAME,
         attribution: template.attribution,
         permissions: mergePermissions(current.permissions, template.permissions),
